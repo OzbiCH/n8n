@@ -9,11 +9,11 @@
       "typeVersion": 1,
       "position": [
         -60,
-        -420
+        -560
       ],
       "parameters": {
-        "content": "## 🔎 Kundensuche\n\nFindet Firmen einer Branche in einer Gemeinde oder einem Bezirk und schickt dir die Liste per E-Mail (mit CSV-Datei für Excel).\n\n**Öffnen:** Den Link «Kundensuche» findest du im Run von «📱 n8n starten». Login wie bei n8n.\n\n**Voraussetzung:** Der Workflow **📧 Ergebnis per E-Mail an mich** ist eingerichtet und veröffentlicht (Publish).\n\n**Daten:** OpenStreetMap (gratis). Fehlt eine E-Mail, wird auf der Website gesucht (Startseite, Impressum, Kontakt).\n\nEigene Branchen-Wörter ergänzt du im Node **Firmen suchen** oben in der Liste BRANCHEN.",
-        "height": 380,
+        "content": "## 🔎 Kundensuche\n\nFindet Firmen einer Branche in einer Gemeinde oder einem Bezirk, schaut ihre Websites an und schickt dir **nur die passenden Firmen** per E-Mail: mit Note, Begründung und einem fertigen Mail-Entwurf samt Kurz-Check der Website (plus CSV für Excel).\n\n**Einrichten:**\n1. Im Node **⚙️ Mein Angebot** dein Angebot und deinen Namen (Absender) eintragen. `mindestnote` bestimmt, ab welcher Note (1–10) eine Firma in die Liste kommt.\n2. Im Node **KI-Bewertung (Gemini)** dein Google-Gemini-Credential wählen (Schlüssel von https://aistudio.google.com/apikey).\n3. **📧 Ergebnis per E-Mail an mich** muss eingerichtet und veröffentlicht sein, dann hier **Publish**.\n\n**Öffnen:** Den Link «Kundensuche» findest du im Run von «📱 n8n starten». Login wie bei n8n.\n\n**Ablauf:** OpenStreetMap → E-Mails auf den Websites suchen → höchstens 30 Websites prüfen (Firmen mit E-Mail zuerst) → Gemini bewertet je 10 Firmen auf einmal und schreibt die Entwürfe. Klappt Gemini nicht (z. B. Gratis-Kontingent aufgebraucht), bewertet der Kurz-Check allein und der Entwurf kommt aus einer Vorlage.\n\nEigene Branchen-Wörter ergänzt du im Node **Firmen suchen** oben in der Liste BRANCHEN.",
+        "height": 520,
         "width": 520,
         "color": 4
       }
@@ -108,7 +108,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        240,
+        460,
         0
       ],
       "notes": "Sucht die Gemeinde oder den Bezirk bei OpenStreetMap.",
@@ -122,7 +122,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        480,
+        700,
         0
       ],
       "notes": "Sucht die Firmen der Branche im Gebiet.",
@@ -136,7 +136,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        720,
+        940,
         0
       ],
       "notes": "Schaut auf den Websites nach, wenn keine E-Mail bekannt ist.",
@@ -150,12 +150,12 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        960,
+        1900,
         0
       ],
       "notes": "Baut die E-Mail und die CSV-Datei.",
       "parameters": {
-        "jsCode": "// Macht aus den Firmen eine E-Mail (fürs Handy) und eine CSV-Datei (für Excel).\nconst MAX_IN_MAIL = 200;\nconst meta = $('Gebiet finden').first().json;\nconst items = $input.all().map((i) => i.json);\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst zeit = $now.toFormat('dd.MM.yyyy HH:mm');\nconst stil = 'font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;color:#222;line-height:1.4';\n\nif (!items.length || items[0].fehler) {\n\tconst grund = items[0]?.fehler || 'Unbekannter Fehler.';\n\treturn [{ json: {\n\t\tbetreff: `Kundensuche: nichts gefunden (${meta.branche} in ${meta.gebietEingabe})`,\n\t\thtml: `<div style=\"${stil}\"><p><b>Die Kundensuche hat keine Liste ergeben.</b></p><p>${esc(grund)}</p>` +\n\t\t\t`<p style=\"color:#666\">Gesucht: «${esc(meta.branche)}» in «${esc(meta.gebietEingabe)}», ${zeit}</p></div>`,\n\t} }];\n}\n\nconst firmen = items;\nconst mitMail = firmen.filter((f) => f.email).length;\nconst mitTelefon = firmen.filter((f) => f.telefon).length;\nconst tel = (n) => String(n).replace(/[^+\\d]/g, '');\nconst kurz = (url) => String(url).replace(/^https?:\\/\\//, '').replace(/^www\\./, '').replace(/\\/$/, '');\nconst link = (url) => (/^https?:\\/\\//i.test(url) ? url : 'https://' + url);\n\nconst eintraege = firmen.slice(0, MAX_IN_MAIL).map((f) => {\n\tconst adresse = [f.strasse, [f.plz, f.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');\n\tconst zeilen = [\n\t\t`<div style=\"font-weight:600;font-size:16px\">${esc(f.name)}</div>`,\n\t\t`<div style=\"color:#666;font-size:13px\">${esc([f.kategorie, adresse].filter(Boolean).join(' · '))}</div>`,\n\t];\n\tif (f.telefon) zeilen.push(`<div>📞 <a href=\"tel:${esc(tel(f.telefon))}\">${esc(f.telefon)}</a></div>`);\n\tif (f.email) {\n\t\tconst mails = f.email.split(',').map((m) => m.trim()).map((m) => `<a href=\"mailto:${esc(m)}\">${esc(m)}</a>`).join(', ');\n\t\tconst quelle = f.email_quelle === 'Website' ? ' <span style=\"color:#999;font-size:12px\">(von der Website)</span>' : '';\n\t\tzeilen.push(`<div>✉️ ${mails}${quelle}</div>`);\n\t}\n\tif (f.website) zeilen.push(`<div>🌐 <a href=\"${esc(link(f.website))}\">${esc(kurz(f.website))}</a></div>`);\n\treturn `<div style=\"padding:10px 0;border-bottom:1px solid #eee\">${zeilen.join('')}</div>`;\n});\n\nconst mehr = firmen.length > MAX_IN_MAIL\n\t? `<p style=\"color:#666\">… und ${firmen.length - MAX_IN_MAIL} weitere. Alle stehen in der angehängten CSV-Datei.</p>`\n\t: '';\nconst html =\n\t`<div style=\"${stil}\">` +\n\t`<p style=\"margin:0 0 4px\"><b>${firmen.length} × ${esc(meta.branche)}</b> in ${esc(meta.gebietKurz)}</p>` +\n\t`<p style=\"margin:0 0 12px;color:#666;font-size:13px\">${mitTelefon} mit Telefon · ${mitMail} mit E-Mail · ${esc(meta.gebiet)} · ${zeit}</p>` +\n\teintraege.join('') + mehr +\n\t`<p style=\"color:#888;font-size:12px;margin-top:16px\">Die ganze Liste ist als CSV-Datei angehängt (öffnet in Excel). ` +\n\t`Schreib Firmen einzeln und persönlich an: Massenwerbung per E-Mail ohne Einwilligung ist in der Schweiz verboten (UWG Art. 3 Abs. 1 lit. o).<br>` +\n\t`Daten © OpenStreetMap-Mitwirkende (ODbL).</p></div>`;\n\nconst spalten = [\n\t['Name', 'name'], ['Kategorie', 'kategorie'], ['Strasse', 'strasse'], ['PLZ', 'plz'], ['Ort', 'ort'],\n\t['Telefon', 'telefon'], ['E-Mail', 'email'], ['E-Mail-Quelle', 'email_quelle'], ['Website', 'website'], ['OpenStreetMap', 'osm'],\n];\nconst feld = (v) => `\"${String(v ?? '').replace(/\"/g, '\"\"')}\"`;\nconst csv = '\\ufeff' + [spalten.map(([titel]) => feld(titel)).join(';'),\n\t...firmen.map((f) => spalten.map(([, key]) => feld(f[key])).join(';'))].join('\\r\\n') + '\\r\\n';\nconst datei = `kunden-${meta.branche}-${meta.gebietKurz}`.toLowerCase()\n\t.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[éèê]/g, 'e').replace(/[àâ]/g, 'a').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv';\n\nreturn [{\n\tjson: { betreff: `Kundensuche: ${firmen.length} × ${meta.branche} in ${meta.gebietKurz}`, html },\n\tbinary: { kundenliste: { data: Buffer.from(csv, 'utf8').toString('base64'), mimeType: 'text/csv', fileName: datei } },\n}];\n"
+        "jsCode": "// Macht aus den bewerteten Firmen eine E-Mail (fürs Handy) und eine CSV-Datei (für Excel).\n// Gezeigt werden nur passende Firmen, die besten zuerst, jede mit Mail-Entwurf.\nconst meta = $('Gebiet finden').first().json;\nconst einstellungen = $('⚙️ Mein Angebot').first().json;\nconst mindestnote = Number(einstellungen.mindestnote) || 6;\nconst items = $input.all().map((i) => i.json);\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst zeit = $now.toFormat('dd.MM.yyyy HH:mm');\nconst stil = 'font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;color:#222;line-height:1.4';\nconst fuss =\n\t`<p style=\"color:#888;font-size:12px;margin-top:16px\">Die Liste ist als CSV-Datei angehängt (öffnet in Excel). ` +\n\t`Lies jeden Entwurf, pass ihn an und schick ihn einzeln: Massenwerbung per E-Mail ohne Einwilligung ist in der Schweiz verboten (UWG Art. 3 Abs. 1 lit. o). ` +\n\t`Der Kurz-Check misst nur die Startseite; Bewertungen und Texte der KI können Fehler enthalten.<br>Daten © OpenStreetMap-Mitwirkende (ODbL).</p></div>`;\n\nif (!items.length || items[0].fehler) {\n\tconst grund = items[0]?.fehler || 'Unbekannter Fehler.';\n\treturn [{ json: {\n\t\tbetreff: `Kundensuche: nichts gefunden (${meta.branche} in ${meta.gebietEingabe})`,\n\t\thtml: `<div style=\"${stil}\"><p><b>Die Kundensuche hat keine Liste ergeben.</b></p><p>${esc(grund)}</p>` +\n\t\t\t`<p style=\"color:#666\">Gesucht: «${esc(meta.branche)}» in «${esc(meta.gebietEingabe)}», ${zeit}</p></div>`,\n\t} }];\n}\n\nconst gefunden = $('E-Mails auf Websites suchen').all().length;\nconst ohneKi = items.filter((f) => !f.ki);\nconst nurRegeln = ohneKi.length === items.length;\nconst firmen = items\n\t.filter((f) => f.passt && f.note >= mindestnote && (f.email || f.telefon || f.website))\n\t.sort((a, b) => b.note - a.note || Boolean(b.email) - Boolean(a.email) || a.name.localeCompare(b.name, 'de'));\n\nconst tel = (n) => String(n).replace(/[^+\\d]/g, '');\nconst kurz = (url) => String(url).replace(/^https?:\\/\\//, '').replace(/^www\\./, '').replace(/\\/$/, '');\nconst link = (url) => (/^https?:\\/\\//i.test(url) ? url : 'https://' + url);\nconst ersteMail = (f) => String(f.email || '').split(',')[0].trim();\nconst absatz = (t) => esc(t).replace(/\\n/g, '<br>');\nconst farbe = (n) => (n >= 8 ? '#1a7f37' : n >= 6 ? '#9a6700' : '#666');\n\nconst eintraege = firmen.map((f) => {\n\tconst adresse = [f.strasse, [f.plz, f.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');\n\tconst zeilen = [];\n\tconst note = ` <span style=\"color:${farbe(f.note)};font-size:14px\">· ${f.note}/10${f.ki ? '' : ' <span style=\"color:#999;font-size:12px\">(ohne KI)</span>'}</span>`;\n\tzeilen.push(`<div style=\"font-weight:600;font-size:16px\">${esc(f.name)}${note}</div>`);\n\tzeilen.push(`<div style=\"color:#666;font-size:13px\">${esc([f.kategorie, adresse].filter(Boolean).join(' · '))}</div>`);\n\tif (f.bewertung) zeilen.push(`<div style=\"margin-top:4px\">${esc(f.bewertung)}</div>`);\n\tif (f.schwaechen?.length) zeilen.push(`<div style=\"color:#555;font-size:14px\">${f.schwaechen.map((s) => '• ' + esc(s)).join('<br>')}</div>`);\n\tif (f.telefon) zeilen.push(`<div>📞 <a href=\"tel:${esc(tel(f.telefon))}\">${esc(f.telefon)}</a></div>`);\n\tif (f.email) {\n\t\tconst quelle = f.email_quelle === 'Website' ? ' <span style=\"color:#999;font-size:12px\">(von der Website)</span>' : '';\n\t\tzeilen.push(`<div>✉️ ${esc(f.email)}${quelle}</div>`);\n\t}\n\tif (f.website) zeilen.push(`<div>🌐 <a href=\"${esc(link(f.website))}\">${esc(kurz(f.website))}</a></div>`);\n\telse zeilen.push(`<div style=\"color:#666\">🌐 keine Website gefunden</div>`);\n\tif (f.entwurf_text) {\n\t\tconst knopf = ersteMail(f)\n\t\t\t? `<a href=\"mailto:${esc(ersteMail(f))}?subject=${encodeURIComponent(f.entwurf_betreff)}&amp;body=${encodeURIComponent(f.entwurf_text)}\" ` +\n\t\t\t\t`style=\"display:inline-block;margin-top:8px;padding:8px 14px;background:#1a73e8;color:#fff;border-radius:6px;text-decoration:none\">✉️ Entwurf öffnen</a>`\n\t\t\t: `<div style=\"margin-top:8px;color:#666;font-size:13px\">Keine E-Mail-Adresse: Text kopieren und übers Kontaktformular senden oder anrufen.</div>`;\n\t\tzeilen.push(\n\t\t\t`<div style=\"margin-top:8px;padding:10px;background:#f6f8fa;border-radius:6px;font-size:14px\">` +\n\t\t\t`<div style=\"font-weight:600\">${esc(f.entwurf_betreff)}</div><div style=\"margin-top:6px\">${absatz(f.entwurf_text)}</div></div>` + knopf,\n\t\t);\n\t}\n\treturn `<div style=\"padding:12px 0;border-bottom:1px solid #eee\">${zeilen.join('')}</div>`;\n});\n\nconst zahlen = `${firmen.length} von ${items.length} geprüften Firmen passen (Note ab ${mindestnote})` +\n\t(gefunden > items.length ? ` · ${gefunden - items.length} weitere nicht geprüft` : '');\nconst warnung = ohneKi.length\n\t? `<p style=\"padding:8px;background:#fff8c5;border-radius:6px;font-size:14px\">⚠️ ${nurRegeln ? 'Gemini hat nicht geantwortet.' : `Gemini hat ${ohneKi.length} Firmen nicht bewertet.`} ` +\n\t\t`Diese Firmen sind nur nach dem Kurz-Check bewertet, ihr Entwurf ist eine Vorlage. Grund: ${esc(ohneKi[0].bewertungFehler)}</p>`\n\t: '';\nconst leer = !firmen.length\n\t? `<p>Keine Firma hat die Mindestnote ${mindestnote} erreicht. Die Websites in diesem Gebiet sind gut gemacht, versuch es mit einer anderen Branche oder Gegend.</p>`\n\t: '';\nconst html =\n\t`<div style=\"${stil}\">` +\n\t`<p style=\"margin:0 0 4px\"><b>${esc(meta.branche)}</b> in ${esc(meta.gebietKurz)}</p>` +\n\t`<p style=\"margin:0 0 12px;color:#666;font-size:13px\">${zahlen} · ${esc(meta.gebiet)} · ${zeit}</p>` +\n\twarnung + leer + eintraege.join('') + fuss;\n\nconst spalten = [\n\t['Note', (f) => f.note ?? ''], ['Name', (f) => f.name], ['Kategorie', (f) => f.kategorie], ['Bewertung', (f) => f.bewertung],\n\t['Schwächen', (f) => (f.schwaechen ?? []).join(' | ')], ['Strasse', (f) => f.strasse], ['PLZ', (f) => f.plz], ['Ort', (f) => f.ort],\n\t['Telefon', (f) => f.telefon], ['E-Mail', (f) => f.email], ['E-Mail-Quelle', (f) => f.email_quelle], ['Website', (f) => f.website],\n\t['Entwurf Betreff', (f) => f.entwurf_betreff], ['Entwurf Text', (f) => f.entwurf_text], ['OpenStreetMap', (f) => f.osm],\n];\nconst feld = (v) => `\"${String(v ?? '').replace(/\"/g, '\"\"')}\"`;\nconst csv = '\\ufeff' + [spalten.map(([titel]) => feld(titel)).join(';'),\n\t...firmen.map((f) => spalten.map(([, wert]) => feld(wert(f))).join(';'))].join('\\r\\n') + '\\r\\n';\nconst datei = `kunden-${meta.branche}-${meta.gebietKurz}`.toLowerCase()\n\t.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[éèê]/g, 'e').replace(/[àâ]/g, 'a').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv';\n\nconst betreff = `Kundensuche: ${firmen.length} passende ${meta.branche} in ${meta.gebietKurz}`;\nconst json = { betreff, html };\nif (!firmen.length) return [{ json }];\nreturn [{\n\tjson,\n\tbinary: { kundenliste: { data: Buffer.from(csv, 'utf8').toString('base64'), mimeType: 'text/csv', fileName: datei } },\n}];\n"
       }
     },
     {
@@ -164,7 +164,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1200,
+        2140,
         0
       ],
       "parameters": {
@@ -176,10 +176,115 @@
         },
         "options": {}
       }
+    },
+    {
+      "id": "b883480e-d6db-58ca-87ad-5bfc4375e6da",
+      "name": "⚙️ Mein Angebot",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b2b1ebd6-fc17-5322-9139-138691f4ce49",
+              "name": "angebot",
+              "type": "string",
+              "value": "Neue Websites und SEO (bessere Auffindbarkeit bei Google) für kleine und mittlere Firmen in der Schweiz"
+            },
+            {
+              "id": "969ad90c-725a-5b65-8a5e-5c2979acc940",
+              "name": "absender",
+              "type": "string",
+              "value": "[Dein Name, Firma, Telefon]"
+            },
+            {
+              "id": "b25e2c42-c01c-5fe5-b72a-3ad0692434c0",
+              "name": "mindestnote",
+              "type": "number",
+              "value": 6
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "4f487480-f781-5ab0-89da-d921828c797a",
+      "name": "Websites prüfen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1180,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Schaut die Website jeder Firma kurz an und bereitet die Anfragen an Gemini vor.\n// Bewertet werden höchstens MAX_BEWERTEN Firmen, die mit E-Mail-Adresse zuerst.\n// Je PRO_ANFRAGE Firmen gehen in eine Anfrage, das schont das Gemini-Kontingent.\nconst MAX_BEWERTEN = 30;\nconst PRO_ANFRAGE = 10;\nconst PARALLEL = 6;\nconst USER_AGENT = 'Mozilla/5.0 (compatible; n8n-kundensuche/1.0)';\nconst einstellungen = $('⚙️ Mein Angebot').first().json;\nconst angebot = String(einstellungen.angebot || 'Websites und SEO').trim();\nconst absender = String(einstellungen.absender || '[Dein Name]').trim();\nconst jahr = Number($now.toFormat('yyyy'));\n\nconst alle = $input.all().map((i) => i.json);\nif (!alle.length || alle[0].fehler) return alle.map((json) => ({ json }));\n\nconst rang = (f) => (f.email ? 0 : f.telefon ? 1 : 2);\nconst auswahl = alle\n\t.map((f, i) => ({ f, i }))\n\t.sort((a, b) => rang(a.f) - rang(b.f) || a.i - b.i)\n\t.slice(0, MAX_BEWERTEN)\n\t.map(({ f }) => f);\n\nconst laden = async (url) => {\n\tconst start = Date.now();\n\tconst antwort = await this.helpers.httpRequest({\n\t\turl,\n\t\theaders: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml,*/*' },\n\t\ttimeout: 10000,\n\t\tjson: false,\n\t\treturnFullResponse: true,\n\t});\n\treturn { html: String(antwort.body ?? ''), ms: Date.now() - start };\n};\n\nconst text = (html) =>\n\thtml\n\t\t.replace(/<(script|style|noscript|svg|template)[\\s\\S]*?<\\/\\1>/gi, ' ')\n\t\t.replace(/<!--[\\s\\S]*?-->/g, ' ')\n\t\t.replace(/<[^>]+>/g, ' ')\n\t\t.replace(/&nbsp;/gi, ' ')\n\t\t.replace(/&amp;/gi, '&')\n\t\t.replace(/&quot;/gi, '\"')\n\t\t.replace(/&#39;|&apos;/gi, \"'\")\n\t\t.replace(/&lt;/gi, '<')\n\t\t.replace(/&gt;/gi, '>')\n\t\t.replace(/\\s+/g, ' ')\n\t\t.trim();\n\nconst meta = (html, name) => {\n\tconst tag = html.match(new RegExp(`<meta[^>]+(?:name|property)=[\"']${name}[\"'][^>]*>`, 'i'))?.[0] ?? '';\n\treturn tag.match(/content=[\"']([^\"']*)[\"']/i)?.[1]?.trim() ?? '';\n};\n\nconst baukasten = (html) => {\n\tconst generator = meta(html, 'generator');\n\tif (generator) return generator.slice(0, 60);\n\tconst zeichen = [\n\t\t[/static\\.wixstatic\\.com|wix\\.com/i, 'Wix'],\n\t\t[/jimdo/i, 'Jimdo'],\n\t\t[/squarespace/i, 'Squarespace'],\n\t\t[/webflow/i, 'Webflow'],\n\t\t[/cdn\\.shopify\\.com/i, 'Shopify'],\n\t\t[/wp-content|wp-includes/i, 'WordPress'],\n\t\t[/joomla/i, 'Joomla'],\n\t\t[/typo3/i, 'TYPO3'],\n\t];\n\treturn zeichen.find(([re]) => re.test(html))?.[1] ?? '';\n};\n\nconst pruefe = async (firma) => {\n\tif (!firma.website) return { fakten: { website: 'keine gefunden' }, auszug: '' };\n\tconst roh = firma.website.trim().replace(/^https?:\\/\\//i, '');\n\tlet seite;\n\tlet https = true;\n\ttry {\n\t\tseite = await laden('https://' + roh);\n\t} catch {\n\t\thttps = false;\n\t\ttry {\n\t\t\tseite = await laden('http://' + roh);\n\t\t} catch (error) {\n\t\t\treturn { fakten: { website: firma.website, erreichbar: false, fehler: String(error.message).slice(0, 120) }, auszug: '' };\n\t\t}\n\t}\n\tconst { html, ms } = seite;\n\tconst inhalt = text(html);\n\tconst jahre = [...inhalt.matchAll(/(?:©|&copy;|copyright)\\s*(?:\\d{4}\\s*[-–]\\s*)?(\\d{4})/gi)].map((m) => Number(m[1]))\n\t\t.filter((j) => j >= 1995 && j <= jahr);\n\tconst bilder = html.match(/<img\\b[^>]*>/gi) ?? [];\n\tconst fakten = {\n\t\twebsite: firma.website,\n\t\terreichbar: true,\n\t\thttps,\n\t\tladezeit_sekunden: Math.max(0.1, Math.round(ms / 100) / 10),\n\t\tgroesse_kb: Math.round(html.length / 1024),\n\t\thandy_tauglich: /<meta[^>]+name=[\"']viewport[\"']/i.test(html),\n\t\ttitel: (html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] ?? '').replace(/\\s+/g, ' ').trim().slice(0, 100),\n\t\tmeta_beschreibung: meta(html, 'description').slice(0, 160) || 'fehlt',\n\t\tanzahl_h1: (html.match(/<h1\\b/gi) ?? []).length,\n\t\tcopyright_jahr: jahre.length ? Math.max(...jahre) : 'nicht gefunden',\n\t\tbaukasten_oder_cms: baukasten(html) || 'unbekannt',\n\t\tstrukturierte_daten_fuer_google: /application\\/ld\\+json/i.test(html),\n\t\tvorschau_fuer_social_media: Boolean(meta(html, 'og:title')),\n\t\tbilder: bilder.length,\n\t\tbilder_ohne_alt_text: bilder.filter((b) => !/\\balt=[\"'][^\"']+[\"']/i.test(b)).length,\n\t\tveraltete_technik: [\n\t\t\t/\\.swf\\b|shockwave/i.test(html) && 'Flash',\n\t\t\t/<frameset|<frame\\b/i.test(html) && 'Frames',\n\t\t\t(html.match(/<table\\b/gi) ?? []).length > 6 && 'Layout mit Tabellen',\n\t\t\t/jquery[.-]1\\.\\d/i.test(html) && 'sehr altes jQuery',\n\t\t].filter(Boolean),\n\t\twoerter_auf_startseite: inhalt ? inhalt.split(' ').length : 0,\n\t};\n\treturn { fakten, auszug: inhalt.slice(0, 2500) };\n};\n\n// Kurz-Check für die Firma: nur Punkte, die wirklich gemessen wurden.\nconst zahl = (x) => String(x).replace('.', ',');\nconst bericht = (f) => {\n\tif (!f.erreichbar) return '';\n\tconst punkte = [\n\t\t[f.https, 'Sichere Verbindung (HTTPS)', 'Keine sichere Verbindung (HTTPS): Browser warnen mit «Nicht sicher»'],\n\t\t[f.handy_tauglich, 'Fürs Handy eingerichtet', 'Nicht fürs Handy eingerichtet: Text und Knöpfe sind dort zu klein'],\n\t\t[Boolean(f.titel), 'Seitentitel für Google vorhanden', 'Kein Seitentitel für Google'],\n\t\t[f.meta_beschreibung !== 'fehlt', 'Beschreibung für die Google-Suche vorhanden', 'Keine Beschreibung für die Google-Suche'],\n\t\t[f.anzahl_h1 > 0, 'Hauptüberschrift vorhanden', 'Keine Hauptüberschrift (H1) für Google'],\n\t\t[f.ladezeit_sekunden <= 2.5, `Startseite lädt schnell (${zahl(f.ladezeit_sekunden)} Sekunden)`, `Startseite lädt langsam (${zahl(f.ladezeit_sekunden)} Sekunden, gut sind unter 2,5)`],\n\t\t[f.strukturierte_daten_fuer_google, 'Strukturierte Daten für Google (z. B. Adresse, Öffnungszeiten)', 'Keine strukturierten Daten für Google (z. B. Adresse, Öffnungszeiten)'],\n\t\t[f.vorschau_fuer_social_media, 'Vorschau beim Teilen auf WhatsApp und Facebook', 'Keine Vorschau beim Teilen auf WhatsApp und Facebook'],\n\t];\n\tif (f.bilder > 0) {\n\t\tpunkte.push([f.bilder_ohne_alt_text === 0, 'Alle Bilder für Google beschrieben',\n\t\t\t`${f.bilder_ohne_alt_text} von ${f.bilder} ${f.bilder === 1 ? 'Bild' : 'Bildern'} ohne Beschreibung für Google (Alt-Text)`]);\n\t}\n\tif (typeof f.copyright_jahr === 'number') {\n\t\tpunkte.push([f.copyright_jahr >= jahr - 1, `Aktuell gehalten (© ${f.copyright_jahr})`, `Copyright-Jahr ${f.copyright_jahr}: wirkt nicht mehr aktuell`]);\n\t}\n\tfor (const t of f.veraltete_technik) punkte.push([false, '', `Veraltete Technik: ${t}`]);\n\tconst gut = punkte.filter(([ok]) => ok).length;\n\treturn [\n\t\t`Kurz-Check Ihrer Website (${$now.toFormat('dd.MM.yyyy')})`,\n\t\t...punkte.filter(([ok]) => !ok).map(([, , schlecht]) => '❌ ' + schlecht),\n\t\t...punkte.filter(([ok]) => ok).map(([, gutText]) => '✅ ' + gutText),\n\t\t`Ergebnis: ${gut} von ${punkte.length} Punkten`,\n\t].join('\\n');\n};\n\nconst anweisung = [\n\t`Du bewertest Firmen für einen Anbieter von: ${angebot}. Jede Firma bewertest du für sich.`,\n\t'Ziel: Firmen finden, denen dieses Angebot wirklich helfen würde, und ihnen eine kurze, persönliche E-Mail vorschlagen.',\n\t'Regeln:',\n\t'- Nutze nur die Fakten und den Website-Text unten. Erfinde nichts. Was unklar ist, lässt du weg.',\n\t'- note: 1 bis 10. 10 = sehr gute Chance, zum Beispiel keine eigene Website, nicht handytauglich, veraltet, fehlende Google-Angaben (Titel, Beschreibung), sehr wenig Inhalt. 1 = moderne, gut gemachte Website, kaum etwas zu verbessern.',\n\t'- passt: true, wenn note mindestens 6 ist.',\n\t'- zusammenfassung: ein kurzer Satz, warum die Firma passt oder nicht.',\n\t'- schwaechen: höchstens 3 konkrete, überprüfbare Punkte, je höchstens 8 Wörter.',\n\t'- betreff: kurz und persönlich, mit dem Firmennamen, kein Werbeton, kein Ausrufezeichen.',\n\t'- anschreiben: Deutsch für die Schweiz (immer ss, nie ß), Sie-Form, höchstens 90 Wörter, Absätze mit Leerzeilen.',\n\t'  Beginne mit «Guten Tag». OHNE Grussformel und OHNE Unterschrift am Schluss, die werden automatisch angehängt.',\n\t'  Gibt es einen Kurz-Check: Schreib, dass du die Website kurz geprüft hast und das Ergebnis unten steht. Greif höchstens 2 Punkte daraus freundlich auf, ohne die Firma schlechtzumachen.',\n\t'  Biete an, die Punkte in einem kurzen, unverbindlichen Gespräch zu zeigen. Keine Preise, keine Versprechen wie «Platz 1 bei Google».',\n\t'- Hat die Firma keine Website: hohe Note, und schreib, dass du online keine eigene Website der Firma gefunden hast.',\n\t'- Ist die Website nicht erreichbar: erwähne das vorsichtig («war bei mir nicht erreichbar»).',\n].join('\\n');\n\nconst schema = {\n\ttype: 'OBJECT',\n\tproperties: {\n\t\tfirmen: {\n\t\t\ttype: 'ARRAY',\n\t\t\titems: {\n\t\t\t\ttype: 'OBJECT',\n\t\t\t\tproperties: {\n\t\t\t\t\tnr: { type: 'INTEGER' },\n\t\t\t\t\tnote: { type: 'INTEGER' },\n\t\t\t\t\tpasst: { type: 'BOOLEAN' },\n\t\t\t\t\tzusammenfassung: { type: 'STRING' },\n\t\t\t\t\tschwaechen: { type: 'ARRAY', items: { type: 'STRING' } },\n\t\t\t\t\tbetreff: { type: 'STRING' },\n\t\t\t\t\tanschreiben: { type: 'STRING' },\n\t\t\t\t},\n\t\t\t\trequired: ['nr', 'note', 'passt', 'zusammenfassung', 'schwaechen', 'betreff', 'anschreiben'],\n\t\t\t},\n\t\t},\n\t},\n\trequired: ['firmen'],\n};\n\nconst ergebnis = new Array(auswahl.length);\nlet naechste = 0;\nconst arbeiter = async () => {\n\twhile (naechste < auswahl.length) {\n\t\tconst nr = naechste++;\n\t\tconst { fakten, auszug } = await pruefe(auswahl[nr]);\n\t\tergebnis[nr] = { ...auswahl[nr], nr: nr + 1, fakten, auszug, kurzcheck: bericht(fakten) };\n\t}\n};\nawait Promise.all(Array.from({ length: Math.min(PARALLEL, auswahl.length) }, arbeiter));\n\nconst beschreibung = (f) => [\n\t`### Firma nr ${f.nr}: ${f.name}`,\n\t`Branche: ${f.kategorie || 'unbekannt'}`,\n\t`Ort: ${[f.plz, f.ort].filter(Boolean).join(' ') || 'unbekannt'}`,\n\t`Fakten zur Website: ${JSON.stringify(f.fakten)}`,\n\t`Kurz-Check (steht unter deinem Anschreiben): ${f.kurzcheck || '(keiner, da keine Website)'}`,\n\t`Text der Startseite (Auszug): ${f.auszug.slice(0, 1500) || '(keiner)'}`,\n].join('\\n');\n\nconst anfragen = [];\nfor (let i = 0; i < ergebnis.length; i += PRO_ANFRAGE) {\n\tconst gruppe = ergebnis.slice(i, i + PRO_ANFRAGE).map(({ auszug, ...f }) => f);\n\tconst frage = `Bewerte jede der ${gruppe.length} Firmen einzeln und gib für jede ein Element in «firmen» zurück, mit derselben nr.\\n\\n` +\n\t\tergebnis.slice(i, i + PRO_ANFRAGE).map(beschreibung).join('\\n\\n');\n\tanfragen.push({\n\t\tfirmen: gruppe,\n\t\tgemini: {\n\t\t\tsystemInstruction: { parts: [{ text: anweisung }] },\n\t\t\tcontents: [{ role: 'user', parts: [{ text: frage }] }],\n\t\t\tgenerationConfig: { temperature: 0.4, responseMimeType: 'application/json', responseSchema: schema },\n\t\t},\n\t});\n}\nreturn anfragen.map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "cd3dca22-ce58-525b-b59d-6c40397372d1",
+      "name": "KI-Bewertung (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1420,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.gemini) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 20000
+            }
+          },
+          "timeout": 180000
+        }
+      }
+    },
+    {
+      "id": "96556add-b1f9-5fc5-889d-ebf36bad74db",
+      "name": "Bewertung übernehmen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Holt Note, Begründung und Entwurf aus den Gemini-Antworten und hängt sie an die Firmen.\n// Fehlt eine Antwort, bewertet der Kurz-Check die Firma selbst, der Entwurf kommt dann aus einer Vorlage.\nconst gruppen = $('Websites prüfen').all().map((i) => i.json);\nconst antworten = $input.all().map((i) => i.json);\nconst einstellungen = $('⚙️ Mein Angebot').first().json;\nconst absender = String(einstellungen.absender || '[Dein Name]').trim();\nconst mindestnote = Number(einstellungen.mindestnote) || 6;\nif (!gruppen.length || gruppen[0].fehler) return gruppen.map((json) => ({ json }));\n\nconst note10 = (n) => Math.max(1, Math.min(10, Math.round(Number(n)) || 1));\nconst kurz = (url) => String(url).replace(/^https?:\\/\\//, '').replace(/^www\\./, '').replace(/\\/$/, '');\n\n// Entwurf = persönlicher Text + Kurz-Check + Gruss. Eine Grussformel im Text fällt weg.\nconst entwurf = (text, kurzcheck) => {\n\tconst koerper = String(text ?? '').replace(/ß/g, 'ss')\n\t\t.replace(/\\n\\s*(freundliche|beste|liebe|herzliche|mit freundlichen)\\s+gr(ü|ue)ss?e?[\\s\\S]*$/i, '').trim();\n\treturn [koerper, kurzcheck, `Freundliche Grüsse\\n\\n${absender}`].filter(Boolean).join('\\n\\n');\n};\n\nconst lesen = (antwort) => {\n\tif (antwort.error) {\n\t\tconst e = antwort.error;\n\t\tthrow new Error(typeof e === 'string' ? e : [e.message, e.description].filter(Boolean).join(': ') || JSON.stringify(e).slice(0, 200));\n\t}\n\tconst kandidat = antwort.candidates?.[0];\n\tconst roh = (kandidat?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('').trim();\n\tif (!roh) throw new Error(`Gemini hat nichts geantwortet (${kandidat?.finishReason || antwort.promptFeedback?.blockReason || 'ohne Grund'}).`);\n\tconst daten = JSON.parse(roh.replace(/^```(?:json)?\\s*|\\s*```$/g, ''));\n\treturn Array.isArray(daten) ? daten : daten.firmen ?? [];\n};\n\n// Bewertung ohne KI, nur aus dem gemessenen Kurz-Check.\nconst regel = (f) => {\n\tconst zeilen = String(f.kurzcheck || '').split('\\n');\n\tconst schlecht = zeilen.filter((z) => z.startsWith('❌ ')).map((z) => z.slice(2).replace(/:.*$/, '').trim());\n\tconst gut = zeilen.filter((z) => z.startsWith('✅ ')).length;\n\tconst angebot = 'Gerne zeige ich Ihnen in einem kurzen, unverbindlichen Gespräch, was sich mit wenig Aufwand verbessern lässt.';\n\tif (f.fakten?.website === 'keine gefunden') {\n\t\treturn {\n\t\t\tnote: 9, bewertung: 'Keine eigene Website gefunden.', schwaechen: ['Keine eigene Website gefunden'],\n\t\t\tbetreff: `Website für ${f.name}`,\n\t\t\ttext: `Guten Tag\\n\\nIch habe online keine eigene Website von ${f.name} gefunden. Viele Kundinnen und Kunden suchen heute zuerst bei Google, bevor sie anrufen oder vorbeikommen.\\n\\n` +\n\t\t\t\t`Gerne zeige ich Ihnen in einem kurzen, unverbindlichen Gespräch, wie eine einfache Website für ${f.name} aussehen könnte.`,\n\t\t};\n\t}\n\tif (!f.fakten?.erreichbar) {\n\t\treturn {\n\t\t\tnote: 8, bewertung: 'Website war beim Test nicht erreichbar.', schwaechen: ['Website nicht erreichbar'],\n\t\t\tbetreff: `Ihre Website ${kurz(f.website)}`,\n\t\t\ttext: `Guten Tag\\n\\nIch wollte mir die Website von ${f.name} ansehen, sie war bei meinem Test aber nicht erreichbar. Vielleicht ist das nur vorübergehend, ` +\n\t\t\t\t`trotzdem gehen so Anfragen verloren.\\n\\n${angebot}`,\n\t\t};\n\t}\n\tconst total = schlecht.length + gut;\n\treturn {\n\t\tnote: note10(1 + (9 * schlecht.length) / Math.max(1, total)),\n\t\tbewertung: `Kurz-Check: ${gut} von ${total} Punkten erfüllt.`,\n\t\tschwaechen: schlecht.slice(0, 3),\n\t\tbetreff: `Kurz-Check der Website von ${f.name}`,\n\t\ttext: `Guten Tag\\n\\nIch habe mir die Website von ${f.name} kurz angeschaut und ein paar Punkte gefunden, mit denen Sie bei Google und auf dem Handy besser ankommen. ` +\n\t\t\t`Das Ergebnis steht unten.\\n\\n${angebot}`,\n\t};\n};\n\nconst ausgabe = [];\ngruppen.forEach((gruppe, g) => {\n\tlet ki = new Map();\n\tlet grund = '';\n\ttry {\n\t\tfor (const b of lesen(antworten[g] ?? {})) ki.set(Number(b.nr), b);\n\t} catch (error) {\n\t\tgrund = String(error.message).slice(0, 300);\n\t\tki = new Map();\n\t}\n\tfor (const f of gruppe.firmen ?? []) {\n\t\tconst b = ki.get(f.nr);\n\t\tif (b && b.anschreiben) {\n\t\t\tconst note = note10(b.note);\n\t\t\tausgabe.push({ ...f, ki: true, note, passt: typeof b.passt === 'boolean' ? b.passt : note >= mindestnote,\n\t\t\t\tbewertung: String(b.zusammenfassung ?? '').trim(),\n\t\t\t\tschwaechen: (Array.isArray(b.schwaechen) ? b.schwaechen : []).map((s) => String(s).trim()).filter(Boolean).slice(0, 3),\n\t\t\t\tentwurf_betreff: String(b.betreff ?? '').trim() || regel(f).betreff,\n\t\t\t\tentwurf_text: entwurf(b.anschreiben, f.kurzcheck) });\n\t\t} else {\n\t\t\tconst r = regel(f);\n\t\t\tausgabe.push({ ...f, ki: false, bewertungFehler: grund || 'Gemini hat diese Firma ausgelassen.',\n\t\t\t\tnote: r.note, passt: r.note >= mindestnote, bewertung: r.bewertung, schwaechen: r.schwaechen,\n\t\t\t\tentwurf_betreff: r.betreff, entwurf_text: entwurf(r.text, f.kurzcheck) });\n\t\t}\n\t}\n});\nreturn ausgabe.map((json) => ({ json }));\n"
+      }
     }
   ],
   "connections": {
     "Suchformular": {
+      "main": [
+        [
+          {
+            "node": "⚙️ Mein Angebot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⚙️ Mein Angebot": {
       "main": [
         [
           {
@@ -213,6 +318,39 @@
       ]
     },
     "E-Mails auf Websites suchen": {
+      "main": [
+        [
+          {
+            "node": "Websites prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Websites prüfen": {
+      "main": [
+        [
+          {
+            "node": "KI-Bewertung (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KI-Bewertung (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Bewertung übernehmen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bewertung übernehmen": {
       "main": [
         [
           {

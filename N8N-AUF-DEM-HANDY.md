@@ -98,14 +98,23 @@ ankommt, bekommst du als E-Mail. Ein Feld `betreff` bestimmt den Betreff.
 
 ## Kundensuche
 
-Findet Firmen einer Branche in einer Gemeinde oder einem Bezirk und schickt dir
-die Liste per E-Mail, mit Telefon, E-Mail und Website und dazu als CSV-Datei
-für Excel.
+Findet Firmen einer Branche in einer Gemeinde oder einem Bezirk, prüft ihre
+Websites und schickt dir **nur die passenden Firmen** per E-Mail. Zu jeder
+Firma bekommst du eine Note von 1 bis 10, eine kurze Begründung und einen
+fertigen Mail-Entwurf mit einem **Kurz-Check der Website**. Dazu kommt eine
+CSV-Datei für Excel.
 
-**Einmal freischalten:** Zuerst muss **📧 Ergebnis per E-Mail an mich**
-eingerichtet und veröffentlicht sein (siehe oben). Dann in n8n
-**🔎 Kundensuche** öffnen und **Publish** antippen. Oder n8n einfach neu
-starten, dann passiert das von selbst.
+**Einmal einrichten:**
+
+1. **📧 Ergebnis per E-Mail an mich** einrichten und veröffentlichen (siehe
+   oben).
+2. In **🔎 Kundensuche** im Node **⚙️ Mein Angebot** dein Angebot und deinen
+   Namen eintragen, der Name kommt unter jeden Entwurf. `mindestnote` legt
+   fest, ab welcher Note eine Firma in die Liste kommt (Standard 6).
+3. Einen Gemini-Schlüssel holen (gratis): https://aistudio.google.com/apikey.
+   Im Node **KI-Bewertung (Gemini)** → Credential → *Create new* → Schlüssel
+   einfügen.
+4. **Publish** antippen.
 
 **Suchen:**
 
@@ -115,13 +124,25 @@ starten, dann passiert das von selbst.
 3. Gemeinde oder Bezirk eingeben (z. B. `Bezirk Baden`, `Wil SG`), dann die
    Branche (z. B. `Restaurant`, `Coiffeur, Kosmetik`) und das Land. Danach
    **Suchen** antippen.
-4. Nach 1 bis 5 Minuten kommt die Liste per E-Mail.
+4. Nach 1 bis 5 Minuten kommt die Liste per E-Mail. **Entwurf öffnen** öffnet
+   die Mail an die Firma in deiner Mail-App. Lies sie, pass sie an und schick
+   sie selbst.
 
-**Woher die Daten kommen:** Die Firmen stammen aus OpenStreetMap (gratis, ohne
-Konto). Kennt OpenStreetMap keine E-Mail, schaut das System auf der Website der
-Firma nach: zuerst auf der Startseite, sonst im Impressum oder auf der
-Kontaktseite. Es durchsucht höchstens 150 Websites pro Suche. Nicht jede Firma
-ist in OpenStreetMap eingetragen, die Liste ist also nie ganz vollständig.
+**So entsteht die Bewertung:**
+
+- Die Firmen stammen aus OpenStreetMap (gratis, ohne Konto). Fehlt dort die
+  E-Mail, sucht das System sie auf der Website, im Impressum und auf der
+  Kontaktseite.
+- Geprüft werden bis zu 30 Firmen, die mit E-Mail-Adresse zuerst. Der
+  Kurz-Check misst auf der Startseite HTTPS, Handy-Tauglichkeit, Seitentitel
+  und Beschreibung für Google, Hauptüberschrift, Ladezeit, strukturierte Daten,
+  die Vorschau beim Teilen, Bildbeschreibungen und das Copyright-Jahr.
+- Gemini bewertet je 10 Firmen in einer Anfrage und schreibt die Entwürfe. Die
+  Punkte im Kurz-Check misst das System selbst, nicht die KI. Was die Firma
+  dort liest, stimmt also.
+- Klappt Gemini nicht, bewertet der Kurz-Check allein. Das passiert zum
+  Beispiel, wenn das Gratis-Kontingent für den Tag aufgebraucht ist. Der
+  Entwurf kommt dann aus einer Vorlage, und die Mail weist darauf hin.
 
 **Branchen:** Viele deutsche Wörter kennt das System (Restaurant, Café,
 Coiffeur, Garage, Bäckerei, Zahnarzt, Treuhand …). Unbekannte Wörter sucht es
@@ -130,6 +151,8 @@ Liste `BRANCHEN`.
 
 **Bitte beachten:** Schreib Firmen einzeln und persönlich an. Massenwerbung per
 E-Mail ohne Einwilligung ist in der Schweiz verboten (UWG Art. 3 Abs. 1 lit. o).
+Nicht jede Firma ist in OpenStreetMap eingetragen, die Liste ist also nie ganz
+vollständig.
 
 ## Gut zu wissen
 

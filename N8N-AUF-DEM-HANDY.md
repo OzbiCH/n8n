@@ -96,6 +96,41 @@ deines Anbieters unter «SMTP».
 → Workflow: *From list* → **📧 Ergebnis per E-Mail an mich**. Alles, was dort
 ankommt, bekommst du als E-Mail. Ein Feld `betreff` bestimmt den Betreff.
 
+## Kundensuche
+
+Findet Firmen einer Branche in einer Gemeinde oder einem Bezirk und schickt dir
+die Liste per E-Mail, mit Telefon, E-Mail und Website und dazu als CSV-Datei
+für Excel.
+
+**Einmal freischalten:** Zuerst muss **📧 Ergebnis per E-Mail an mich**
+eingerichtet und veröffentlicht sein (siehe oben). Dann in n8n
+**🔎 Kundensuche** öffnen und **Publish** antippen. Oder n8n einfach neu
+starten, dann passiert das von selbst.
+
+**Suchen:**
+
+1. Im Run von **📱 n8n starten** den Link **🔎 Kundensuche** antippen. Er steht
+   auch im Schritt *n8n starten*: `…trycloudflare.com/form/kundensuche`.
+2. Mit E-Mail und Passwort aus den Secrets anmelden.
+3. Gemeinde oder Bezirk eingeben (z. B. `Bezirk Baden`, `Wil SG`), dann die
+   Branche (z. B. `Restaurant`, `Coiffeur, Kosmetik`) und das Land. Danach
+   **Suchen** antippen.
+4. Nach 1 bis 5 Minuten kommt die Liste per E-Mail.
+
+**Woher die Daten kommen:** Die Firmen stammen aus OpenStreetMap (gratis, ohne
+Konto). Kennt OpenStreetMap keine E-Mail, schaut das System auf der Website der
+Firma nach: zuerst auf der Startseite, sonst im Impressum oder auf der
+Kontaktseite. Es durchsucht höchstens 150 Websites pro Suche. Nicht jede Firma
+ist in OpenStreetMap eingetragen, die Liste ist also nie ganz vollständig.
+
+**Branchen:** Viele deutsche Wörter kennt das System (Restaurant, Café,
+Coiffeur, Garage, Bäckerei, Zahnarzt, Treuhand …). Unbekannte Wörter sucht es
+im Firmennamen. Eigene Wörter ergänzt du im Node **Firmen suchen** in der
+Liste `BRANCHEN`.
+
+**Bitte beachten:** Schreib Firmen einzeln und persönlich an. Massenwerbung per
+E-Mail ohne Einwilligung ist in der Schweiz verboten (UWG Art. 3 Abs. 1 lit. o).
+
 ## Gut zu wissen
 
 - **Neuer Link bei jedem Start.** Webhook- und Formular-URLs ändern sich deshalb

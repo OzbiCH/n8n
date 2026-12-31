@@ -1,0 +1,247 @@
+{
+  "id": "Kundensuche00001",
+  "name": "🔎 Kundensuche",
+  "nodes": [
+    {
+      "id": "1beaedfa-2108-4714-b130-d5e351583d89",
+      "name": "📋 Übersicht",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -420
+      ],
+      "parameters": {
+        "content": "## 🔎 Kundensuche\n\nFindet Firmen einer Branche in einer Gemeinde oder einem Bezirk und schickt dir die Liste per E-Mail (mit CSV-Datei für Excel).\n\n**Öffnen:** Den Link «Kundensuche» findest du im Run von «📱 n8n starten». Login wie bei n8n.\n\n**Voraussetzung:** Der Workflow **📧 Ergebnis per E-Mail an mich** ist eingerichtet und veröffentlicht (Publish).\n\n**Daten:** OpenStreetMap (gratis). Fehlt eine E-Mail, wird auf der Website gesucht (Startseite, Impressum, Kontakt).\n\nEigene Branchen-Wörter ergänzt du im Node **Firmen suchen** oben in der Liste BRANCHEN.",
+        "height": 380,
+        "width": 520,
+        "color": 4
+      }
+    },
+    {
+      "id": "47e4a3b2-ed76-49fb-96fd-0c9105c2a609",
+      "name": "Suchformular",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "3b9da440-62cb-4605-8a2e-e60d602bbb95",
+      "parameters": {
+        "authentication": "basicAuth",
+        "formTitle": "🔎 Kundensuche",
+        "formDescription": "Findet Firmen in einer Gemeinde oder einem Bezirk. Die Liste kommt per E-Mail, meistens nach 1 bis 5 Minuten.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Gemeinde oder Bezirk",
+              "placeholder": "z. B. Bezirk Baden, Wil SG, Zürich",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Branche",
+              "placeholder": "z. B. Restaurant, Coiffeur, Garage",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Land",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Schweiz"
+                  },
+                  {
+                    "option": "Deutschland"
+                  },
+                  {
+                    "option": "Österreich"
+                  },
+                  {
+                    "option": "Liechtenstein"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "E-Mails auf Websites suchen",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Ja (dauert etwas länger)"
+                  },
+                  {
+                    "option": "Nein"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "path": "kundensuche",
+          "buttonLabel": "Suchen",
+          "appendAttribution": false,
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "Die Suche läuft. Die Liste kommt in ein paar Minuten per E-Mail."
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "FormularLogin001",
+          "name": "Formular-Login (wie n8n-Login)"
+        }
+      }
+    },
+    {
+      "id": "203bde45-5d5f-43b6-a2fc-8149672a2cac",
+      "name": "Gebiet finden",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "notes": "Sucht die Gemeinde oder den Bezirk bei OpenStreetMap.",
+      "parameters": {
+        "jsCode": "// Sucht die Gemeinde oder den Bezirk bei OpenStreetMap (Nominatim).\nconst NOMINATIM = 'https://nominatim.openstreetmap.org/search';\nconst USER_AGENT = 'n8n-kundensuche/1.0';\nconst LAENDER = { Schweiz: 'ch', Deutschland: 'de', 'Österreich': 'at', Liechtenstein: 'li' };\n\nconst form = $input.first().json;\nconst gebiet = String(form['Gemeinde oder Bezirk'] || '').trim();\nconst branche = String(form['Branche'] || '').trim();\nconst land = LAENDER[form['Land']] || 'ch';\nconst websites = !String(form['E-Mails auf Websites suchen'] || 'Ja').startsWith('Nein');\nconst basis = { gebietEingabe: gebiet, branche, land, websites };\n\nlet treffer;\ntry {\n\ttreffer = await this.helpers.httpRequest({\n\t\turl: NOMINATIM,\n\t\tqs: { q: gebiet, countrycodes: land, format: 'jsonv2', limit: 10, 'accept-language': 'de' },\n\t\theaders: { 'User-Agent': USER_AGENT },\n\t\tjson: true,\n\t\ttimeout: 20000,\n\t});\n} catch (error) {\n\treturn [{ json: { ...basis, fehler: `OpenStreetMap ist gerade nicht erreichbar (${error.message}). Versuch es in ein paar Minuten noch einmal.` } }];\n}\nif (!Array.isArray(treffer)) treffer = [];\n\n// Am liebsten eine Grenze (Gemeinde, Bezirk); sonst der Kartenausschnitt des ersten Treffers.\nconst grenze = treffer.find((t) => t.osm_type === 'relation' && ['boundary', 'place'].includes(t.category ?? t.class));\nconst wahl = grenze || treffer[0];\nif (!wahl) {\n\treturn [{ json: { ...basis, fehler: `«${gebiet}» wurde nicht gefunden. Schreib zum Beispiel «Bezirk Baden», «Wil SG» oder «Zürich».` } }];\n}\n\nlet bereich;\nif (wahl.osm_type === 'relation') {\n\tbereich = { typ: 'area', id: 3600000000 + Number(wahl.osm_id) };\n} else {\n\tconst [sued, nord, west, ost] = (wahl.boundingbox || []).map(Number);\n\tbereich = { typ: 'bbox', bbox: [sued, west, nord, ost] };\n}\n\nreturn [{ json: { ...basis, gebiet: wahl.display_name, gebietKurz: wahl.name || String(wahl.display_name).split(',')[0], bereich } }];\n"
+      }
+    },
+    {
+      "id": "12b97f42-ba60-41dd-b122-2d6aba884322",
+      "name": "Firmen suchen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "notes": "Sucht die Firmen der Branche im Gebiet.",
+      "parameters": {
+        "jsCode": "// Sucht bei OpenStreetMap (Overpass) alle Firmen der Branche im Gebiet.\nconst OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];\nconst MAX = 1000;\n\n// Branche → OpenStreetMap-Kategorie. Eigene Wörter kannst du hier einfach ergänzen.\nconst BRANCHEN = {\n\trestaurant: 'amenity=restaurant', beiz: 'amenity=restaurant', gasthaus: 'amenity=restaurant',\n\tgasthof: 'amenity=restaurant', wirtschaft: 'amenity=restaurant', pizzeria: 'amenity=restaurant',\n\tcafé: 'amenity=cafe', cafe: 'amenity=cafe', kaffee: 'amenity=cafe',\n\tbar: 'amenity=bar|pub', pub: 'amenity=pub', imbiss: 'amenity=fast_food', takeaway: 'amenity=fast_food',\n\t'take-away': 'amenity=fast_food', 'fast food': 'amenity=fast_food', kebab: 'amenity=fast_food',\n\thotel: 'tourism=hotel|guest_house|motel|hostel', pension: 'tourism=guest_house', 'b&b': 'tourism=guest_house',\n\tcoiffeur: 'shop=hairdresser', coiffure: 'shop=hairdresser', friseur: 'shop=hairdresser', frisör: 'shop=hairdresser',\n\tbarbier: 'shop=hairdresser', barber: 'shop=hairdresser', kosmetik: 'shop=beauty', beauty: 'shop=beauty',\n\tnagelstudio: 'shop=beauty', massage: 'shop=massage', tattoo: 'shop=tattoo',\n\tbäckerei: 'shop=bakery', beck: 'shop=bakery', konditorei: 'shop=pastry|confectionery', metzgerei: 'shop=butcher',\n\tmetzger: 'shop=butcher', supermarkt: 'shop=supermarket', lebensmittel: 'shop=supermarket|convenience|greengrocer',\n\tkiosk: 'shop=kiosk', getränke: 'shop=beverages', wein: 'shop=wine', blumen: 'shop=florist', florist: 'shop=florist',\n\tkleider: 'shop=clothes|boutique', mode: 'shop=clothes|boutique|fashion', boutique: 'shop=boutique|clothes',\n\tschuhe: 'shop=shoes', schmuck: 'shop=jewelry', uhren: 'shop=watches|jewelry', optiker: 'shop=optician',\n\tbrillen: 'shop=optician', möbel: 'shop=furniture', elektronik: 'shop=electronics', handy: 'shop=mobile_phone',\n\tcomputer: 'shop=computer', buchhandlung: 'shop=books', bücher: 'shop=books', spielwaren: 'shop=toys',\n\tvelo: 'shop=bicycle', fahrrad: 'shop=bicycle', sport: 'shop=sports', drogerie: 'shop=chemist',\n\treinigung: 'shop=dry_cleaning|laundry', wäscherei: 'shop=laundry', reisebüro: 'shop=travel_agency',\n\ttierbedarf: 'shop=pet', hundesalon: 'shop=pet_grooming', garage: 'shop=car_repair|car',\n\tautowerkstatt: 'shop=car_repair', werkstatt: 'shop=car_repair', autohändler: 'shop=car', autohaus: 'shop=car',\n\tapotheke: 'amenity=pharmacy', arzt: 'amenity=doctors', arztpraxis: 'amenity=doctors', hausarzt: 'amenity=doctors',\n\tzahnarzt: 'amenity=dentist', tierarzt: 'amenity=veterinary', physiotherapie: 'healthcare=physiotherapist',\n\tphysio: 'healthcare=physiotherapist', fitness: 'leisure=fitness_centre', fitnesscenter: 'leisure=fitness_centre',\n\tgym: 'leisure=fitness_centre', fahrschule: 'amenity=driving_school', kita: 'amenity=kindergarten|childcare',\n\timmobilien: 'office=estate_agent', treuhand: 'office=accountant|tax_advisor', buchhaltung: 'office=accountant',\n\tanwalt: 'office=lawyer', rechtsanwalt: 'office=lawyer', notar: 'office=notary', architekt: 'office=architect',\n\tversicherung: 'office=insurance', informatik: 'office=it', it: 'office=it', schreiner: 'craft=carpenter|joiner',\n\ttischler: 'craft=carpenter|joiner', elektriker: 'craft=electrician', sanitär: 'craft=plumber|hvac',\n\theizung: 'craft=hvac', maler: 'craft=painter', gärtner: 'craft=gardener', gartenbau: 'craft=gardener',\n\tfotograf: 'craft=photographer', schneider: 'craft=tailor|dressmaker', bauunternehmen: 'craft=builder',\n};\n\nconst eingang = $input.first().json;\nif (eingang.fehler) return [{ json: eingang }];\n\nconst norm = (s) =>\n\tString(s).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')\n\t\t.replace(/[éèê]/g, 'e').replace(/[àâ]/g, 'a').replace(/\\s+/g, ' ').trim();\nconst LEXIKON = Object.entries(BRANCHEN).map(([wort, tags]) => [norm(wort), tags, wort]);\n// Für die Anzeige: aus «hairdresser» wird wieder «Coiffeur».\nconst ANZEIGE = {};\nfor (const [, tags, wort] of LEXIKON) {\n\tfor (const wert of tags.split('=')[1].split('|')) ANZEIGE[wert] ??= wort.charAt(0).toUpperCase() + wort.slice(1);\n}\n\nfunction tagsFuer(teil) {\n\tconst n = norm(teil);\n\tconst varianten = [n, n.replace(/(en|n|s|e)$/, '')];\n\tfor (const v of varianten) {\n\t\tconst exakt = LEXIKON.find(([wort]) => wort === v);\n\t\tif (exakt) return [exakt[1]];\n\t}\n\tconst passend = LEXIKON.filter(([wort]) => wort.length >= 4 && (n.includes(wort) || (n.length >= 4 && wort.includes(n))));\n\treturn [...new Set(passend.map(([, tags]) => tags))];\n}\n\nconst F = eingang.bereich.typ === 'area' ? '(area.a)' : `(${eingang.bereich.bbox.join(',')})`;\nconst zeilen = [];\nfor (const teil of eingang.branche.split(/,|;|\\/|\\+|&| und | oder /i).map((t) => t.trim()).filter(Boolean)) {\n\tconst sauber = teil.replace(/[^\\p{L}\\p{N} -]/gu, '').trim();\n\tconst tags = tagsFuer(teil);\n\tfor (const t of tags) {\n\t\tconst [key, werte] = t.split('=');\n\t\tzeilen.push(`nwr[\"${key}\"~\"^(${werte})$\"][name]${F};`);\n\t}\n\tif (!tags.length && sauber) {\n\t\tzeilen.push(`nwr[~\"^(shop|amenity|craft|office|healthcare|tourism|leisure)$\"~\"${sauber}\",i][name]${F};`);\n\t}\n\tif (sauber.length >= 5) zeilen.push(`nwr[\"name\"~\"${sauber}\",i]${F};`);\n}\nif (!zeilen.length) return [{ json: { ...eingang, fehler: 'Bitte eine Branche eingeben, zum Beispiel «Restaurant» oder «Coiffeur».' } }];\n\nconst abfrage = [\n\t'[out:json][timeout:120];',\n\teingang.bereich.typ === 'area' ? `area(id:${eingang.bereich.id})->.a;` : '',\n\t'(',\n\t...zeilen,\n\t');',\n\t`out center tags ${MAX};`,\n].join('\\n');\n\nlet antwort;\nlet letzterFehler;\nfor (const url of OVERPASS) {\n\ttry {\n\t\tantwort = await this.helpers.httpRequest({\n\t\t\tmethod: 'POST',\n\t\t\turl,\n\t\t\tbody: 'data=' + encodeURIComponent(abfrage),\n\t\t\theaders: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'n8n-kundensuche/1.0' },\n\t\t\tjson: true,\n\t\t\ttimeout: 150000,\n\t\t});\n\t\tif (typeof antwort === 'string') antwort = JSON.parse(antwort);\n\t\tbreak;\n\t} catch (error) {\n\t\tletzterFehler = error;\n\t}\n}\nif (!antwort) {\n\treturn [{ json: { ...eingang, fehler: `Die Firmensuche bei OpenStreetMap hat nicht geklappt (${letzterFehler?.message}). Versuch es in ein paar Minuten noch einmal.` } }];\n}\n\nconst erst = (...werte) => werte.map((w) => String(w ?? '').split(';')[0].trim()).find(Boolean) || '';\nconst gesehen = new Set();\nconst firmen = [];\nfor (const el of antwort.elements || []) {\n\tconst t = el.tags || {};\n\tif (!t.name) continue;\n\tconst strasse = [t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' ');\n\tconst schluessel = norm(t.name) + '|' + norm(strasse);\n\tif (gesehen.has(schluessel)) continue;\n\tgesehen.add(schluessel);\n\tconst art = t.amenity || t.shop || t.craft || t.office || t.healthcare || t.tourism || t.leisure || '';\n\tconst email = erst(t.email, t['contact:email']);\n\tfirmen.push({\n\t\tname: t.name,\n\t\tkategorie: ANZEIGE[art] || art,\n\t\tstrasse,\n\t\tplz: t['addr:postcode'] || '',\n\t\tort: t['addr:city'] || t['addr:place'] || '',\n\t\ttelefon: erst(t.phone, t['contact:phone'], t['contact:mobile'], t.mobile),\n\t\temail,\n\t\temail_quelle: email ? 'OpenStreetMap' : '',\n\t\twebsite: erst(t.website, t['contact:website'], t.url),\n\t\tosm: `https://www.openstreetmap.org/${el.type}/${el.id}`,\n\t});\n}\nfirmen.sort((a, b) => a.name.localeCompare(b.name, 'de'));\n\nif (!firmen.length) {\n\treturn [{ json: { ...eingang, fehler: `Keine Firmen der Branche «${eingang.branche}» in «${eingang.gebietKurz}» gefunden. Versuch ein anderes Wort für die Branche, zum Beispiel «Restaurant» statt «Gastro».` } }];\n}\nreturn firmen.map((firma) => ({ json: firma }));\n"
+      }
+    },
+    {
+      "id": "67773155-e5de-4413-8a85-48d00cd0205a",
+      "name": "E-Mails auf Websites suchen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "notes": "Schaut auf den Websites nach, wenn keine E-Mail bekannt ist.",
+      "parameters": {
+        "jsCode": "// Sucht auf den Websites (Startseite, sonst Impressum oder Kontakt) nach E-Mail-Adressen,\n// wenn OpenStreetMap keine kennt.\nconst MAX_SEITEN = 150;\nconst GLEICHZEITIG = 8;\nconst TIMEOUT = 8000;\nconst USER_AGENT = 'Mozilla/5.0 (compatible; n8n-kundensuche/1.0)';\nconst UNBRAUCHBAR = /\\.(png|jpe?g|gif|svg|webp|avif|css|js)$|example\\.|sentry|wixpress|@2x|yourname|ihre-?domain|beispiel|^(name|email|e-mail|user|info)@(domain|email|mail)\\./i;\n\nconst items = $input.all();\nconst meta = $('Gebiet finden').first().json;\nif (!items.length || items[0].json.fehler || !meta.websites) return items;\n\nconst entities = (s) =>\n\ts.replace(/&#(\\d+);/g, (_, n) => String.fromCharCode(Number(n)))\n\t\t.replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))\n\t\t.replace(/&commat;/gi, '@').replace(/&period;/gi, '.').replace(/&amp;/gi, '&');\n// Von Cloudflare versteckte Adressen (data-cfemail) entschlüsseln.\nconst cloudflare = (hex) => {\n\tconst key = parseInt(hex.slice(0, 2), 16);\n\tlet s = '';\n\tfor (let i = 2; i < hex.length; i += 2) s += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16) ^ key);\n\treturn s;\n};\n\nfunction adressen(html) {\n\tconst gefunden = new Set();\n\tfor (const m of html.matchAll(/data-cfemail=\"([0-9a-f]+)\"/gi)) gefunden.add(cloudflare(m[1]));\n\tconst text = entities(html)\n\t\t.replace(/\\s*[[(]\\s*(at|ät)\\s*[\\])]\\s*/gi, '@')\n\t\t.replace(/\\s*[[(]\\s*(dot|punkt)\\s*[\\])]\\s*/gi, '.');\n\tfor (const m of text.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,24}/g)) gefunden.add(m[0]);\n\treturn [...gefunden].map((e) => e.toLowerCase().replace(/^mailto:/, '')).filter((e) => !UNBRAUCHBAR.test(e));\n}\n\nconst laden = async (url) => {\n\ttry {\n\t\tconst body = await this.helpers.httpRequest({\n\t\t\turl,\n\t\t\theaders: { 'User-Agent': USER_AGENT, Accept: 'text/html,*/*' },\n\t\t\ttimeout: TIMEOUT,\n\t\t\tjson: false,\n\t\t});\n\t\treturn typeof body === 'string' ? body : JSON.stringify(body);\n\t} catch {\n\t\treturn '';\n\t}\n};\n\n// Macht aus einem Link auf der Seite eine volle Adresse («URL» gibt es im Code-Node nicht).\nfunction aufloesen(href, basis) {\n\tif (/^https?:\\/\\//i.test(href)) return href;\n\tif (/^(mailto|tel|javascript):/i.test(href)) return null;\n\tconst origin = (basis.match(/^https?:\\/\\/[^/?#]+/i) || [])[0];\n\tif (!origin) return null;\n\tif (href.startsWith('//')) return basis.split(':')[0] + ':' + href;\n\tif (href.startsWith('/')) return origin + href;\n\tconst pfad = basis.replace(/[?#].*$/, '');\n\tconst ordner = pfad === origin ? origin + '/' : pfad.replace(/[^/]*$/, '');\n\treturn ordner + href.replace(/^\\.\\//, '');\n}\n\nasync function suchen(firma) {\n\tlet start = firma.website.trim();\n\tif (!/^https?:\\/\\//i.test(start)) start = 'https://' + start;\n\tconst host = (start.match(/^https?:\\/\\/([^/?#:]+)/i) || [])[1];\n\tif (!host) return [];\n\tconst domain = host.toLowerCase().replace(/^www\\./, '');\n\tconst eigeneZuerst = (liste) => liste.sort((a, b) => b.endsWith(domain) - a.endsWith(domain));\n\n\tconst html = await laden(start);\n\tlet gefunden = adressen(html);\n\tif (gefunden.length) return eigeneZuerst(gefunden);\n\n\tconst links = [...html.matchAll(/href\\s*=\\s*[\"']([^\"'#]+)[\"']/gi)]\n\t\t.map((m) => m[1])\n\t\t.filter((href) => /impressum|imprint|kontakt|contact|ueber-uns|uber-uns|about/i.test(href));\n\tfor (const href of [...new Set(links)].slice(0, 2)) {\n\t\tconst url = aufloesen(href, start);\n\t\tif (!url) continue;\n\t\tgefunden = adressen(await laden(url));\n\t\tif (gefunden.length) return eigeneZuerst(gefunden);\n\t}\n\treturn [];\n}\n\nconst offen = items.filter((i) => i.json.website && !i.json.email).slice(0, MAX_SEITEN);\nfor (let i = 0; i < offen.length; i += GLEICHZEITIG) {\n\tawait Promise.all(\n\t\toffen.slice(i, i + GLEICHZEITIG).map(async (item) => {\n\t\t\tconst gefunden = await suchen(item.json);\n\t\t\tif (gefunden.length) {\n\t\t\t\titem.json.email = gefunden.slice(0, 2).join(', ');\n\t\t\t\titem.json.email_quelle = 'Website';\n\t\t\t}\n\t\t}),\n\t);\n}\nreturn items;\n"
+      }
+    },
+    {
+      "id": "c191d9e1-8f91-4c09-a12c-16327c78b70a",
+      "name": "Liste aufbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "notes": "Baut die E-Mail und die CSV-Datei.",
+      "parameters": {
+        "jsCode": "// Macht aus den Firmen eine E-Mail (fürs Handy) und eine CSV-Datei (für Excel).\nconst MAX_IN_MAIL = 200;\nconst meta = $('Gebiet finden').first().json;\nconst items = $input.all().map((i) => i.json);\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst zeit = $now.toFormat('dd.MM.yyyy HH:mm');\nconst stil = 'font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;color:#222;line-height:1.4';\n\nif (!items.length || items[0].fehler) {\n\tconst grund = items[0]?.fehler || 'Unbekannter Fehler.';\n\treturn [{ json: {\n\t\tbetreff: `Kundensuche: nichts gefunden (${meta.branche} in ${meta.gebietEingabe})`,\n\t\thtml: `<div style=\"${stil}\"><p><b>Die Kundensuche hat keine Liste ergeben.</b></p><p>${esc(grund)}</p>` +\n\t\t\t`<p style=\"color:#666\">Gesucht: «${esc(meta.branche)}» in «${esc(meta.gebietEingabe)}», ${zeit}</p></div>`,\n\t} }];\n}\n\nconst firmen = items;\nconst mitMail = firmen.filter((f) => f.email).length;\nconst mitTelefon = firmen.filter((f) => f.telefon).length;\nconst tel = (n) => String(n).replace(/[^+\\d]/g, '');\nconst kurz = (url) => String(url).replace(/^https?:\\/\\//, '').replace(/^www\\./, '').replace(/\\/$/, '');\nconst link = (url) => (/^https?:\\/\\//i.test(url) ? url : 'https://' + url);\n\nconst eintraege = firmen.slice(0, MAX_IN_MAIL).map((f) => {\n\tconst adresse = [f.strasse, [f.plz, f.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');\n\tconst zeilen = [\n\t\t`<div style=\"font-weight:600;font-size:16px\">${esc(f.name)}</div>`,\n\t\t`<div style=\"color:#666;font-size:13px\">${esc([f.kategorie, adresse].filter(Boolean).join(' · '))}</div>`,\n\t];\n\tif (f.telefon) zeilen.push(`<div>📞 <a href=\"tel:${esc(tel(f.telefon))}\">${esc(f.telefon)}</a></div>`);\n\tif (f.email) {\n\t\tconst mails = f.email.split(',').map((m) => m.trim()).map((m) => `<a href=\"mailto:${esc(m)}\">${esc(m)}</a>`).join(', ');\n\t\tconst quelle = f.email_quelle === 'Website' ? ' <span style=\"color:#999;font-size:12px\">(von der Website)</span>' : '';\n\t\tzeilen.push(`<div>✉️ ${mails}${quelle}</div>`);\n\t}\n\tif (f.website) zeilen.push(`<div>🌐 <a href=\"${esc(link(f.website))}\">${esc(kurz(f.website))}</a></div>`);\n\treturn `<div style=\"padding:10px 0;border-bottom:1px solid #eee\">${zeilen.join('')}</div>`;\n});\n\nconst mehr = firmen.length > MAX_IN_MAIL\n\t? `<p style=\"color:#666\">… und ${firmen.length - MAX_IN_MAIL} weitere. Alle stehen in der angehängten CSV-Datei.</p>`\n\t: '';\nconst html =\n\t`<div style=\"${stil}\">` +\n\t`<p style=\"margin:0 0 4px\"><b>${firmen.length} × ${esc(meta.branche)}</b> in ${esc(meta.gebietKurz)}</p>` +\n\t`<p style=\"margin:0 0 12px;color:#666;font-size:13px\">${mitTelefon} mit Telefon · ${mitMail} mit E-Mail · ${esc(meta.gebiet)} · ${zeit}</p>` +\n\teintraege.join('') + mehr +\n\t`<p style=\"color:#888;font-size:12px;margin-top:16px\">Die ganze Liste ist als CSV-Datei angehängt (öffnet in Excel). ` +\n\t`Schreib Firmen einzeln und persönlich an: Massenwerbung per E-Mail ohne Einwilligung ist in der Schweiz verboten (UWG Art. 3 Abs. 1 lit. o).<br>` +\n\t`Daten © OpenStreetMap-Mitwirkende (ODbL).</p></div>`;\n\nconst spalten = [\n\t['Name', 'name'], ['Kategorie', 'kategorie'], ['Strasse', 'strasse'], ['PLZ', 'plz'], ['Ort', 'ort'],\n\t['Telefon', 'telefon'], ['E-Mail', 'email'], ['E-Mail-Quelle', 'email_quelle'], ['Website', 'website'], ['OpenStreetMap', 'osm'],\n];\nconst feld = (v) => `\"${String(v ?? '').replace(/\"/g, '\"\"')}\"`;\nconst csv = '\\ufeff' + [spalten.map(([titel]) => feld(titel)).join(';'),\n\t...firmen.map((f) => spalten.map(([, key]) => feld(f[key])).join(';'))].join('\\r\\n') + '\\r\\n';\nconst datei = `kunden-${meta.branche}-${meta.gebietKurz}`.toLowerCase()\n\t.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[éèê]/g, 'e').replace(/[àâ]/g, 'a').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv';\n\nreturn [{\n\tjson: { betreff: `Kundensuche: ${firmen.length} × ${meta.branche} in ${meta.gebietKurz}`, html },\n\tbinary: { kundenliste: { data: Buffer.from(csv, 'utf8').toString('base64'), mimeType: 'text/csv', fileName: datei } },\n}];\n"
+      }
+    },
+    {
+      "id": "ad985771-411f-414d-9e18-a7fe61afb4f2",
+      "name": "Liste per E-Mail senden",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ErgebnisPerMail1",
+          "cachedResultName": "📧 Ergebnis per E-Mail an mich"
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Suchformular": {
+      "main": [
+        [
+          {
+            "node": "Gebiet finden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gebiet finden": {
+      "main": [
+        [
+          {
+            "node": "Firmen suchen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firmen suchen": {
+      "main": [
+        [
+          {
+            "node": "E-Mails auf Websites suchen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "E-Mails auf Websites suchen": {
+      "main": [
+        [
+          {
+            "node": "Liste aufbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Liste aufbereiten": {
+      "main": [
+        [
+          {
+            "node": "Liste per E-Mail senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "automatischVeroeffentlichen": true
+  }
+}

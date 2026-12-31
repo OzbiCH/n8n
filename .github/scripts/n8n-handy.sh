@@ -161,6 +161,18 @@ setup_owner() {
 	echo "Konto angelegt."
 }
 
+# Kopiert eine Datei in den Container und führt dort einen n8n-Befehl damit aus.
+n8n_with_file() {
+	local file="$1"
+	shift
+	chmod 644 "$file"
+	docker cp "$file" "$CONTAINER:/tmp/vorlage.json" >/dev/null
+	local status=0
+	docker exec "$CONTAINER" n8n "$@" --input=/tmp/vorlage.json >/dev/null 2>&1 || status=$?
+	docker exec -u root "$CONTAINER" rm -f /tmp/vorlage.json
+	return "$status"
+}
+
 # Spielt die Vorlagen aus TEMPLATE_DIR einmal in n8n ein. Jede Vorlage braucht
 # eine feste id. Was schon einmal eingespielt wurde, steht in einer Datei im
 # Datenordner, damit eine gelöschte Vorlage nicht wieder auftaucht.
@@ -170,6 +182,21 @@ import_templates() {
 
 	local done_ids existing file id tmp
 	done_ids=$(docker exec "$CONTAINER" sh -c "cat $marker 2>/dev/null || true")
+
+	# Login für die Formulare (z. B. Kundensuche): dieselben Daten wie für n8n.
+	if ! grep -qxF "login:FormularLogin001" <<<"$done_ids"; then
+		tmp=$(mktemp)
+		jq -n --arg user "$N8N_OWNER_EMAIL" --arg password "$N8N_OWNER_PASSWORD" \
+			'[{id: "FormularLogin001", name: "Formular-Login (wie n8n-Login)", type: "httpBasicAuth",
+			   data: {user: $user, password: $password}}]' >"$tmp"
+		if n8n_with_file "$tmp" import:credentials; then
+			docker exec "$CONTAINER" sh -c "echo 'login:FormularLogin001' >> $marker"
+		else
+			echo "::warning title=n8n::Der Login für die Formulare liess sich nicht anlegen."
+		fi
+		rm -f "$tmp"
+	fi
+
 	existing=$(docker exec "$CONTAINER" n8n list:workflow 2>/dev/null | cut -d'|' -f1 || true)
 	for file in "$dir"/*.json; do
 		[ -f "$file" ] || continue
@@ -183,16 +210,36 @@ import_templates() {
 			# Die Platzhalter-Adresse wird durch deine Login-E-Mail ersetzt.
 			jq --arg email "$N8N_OWNER_EMAIL" '(.. | strings) |= gsub("deine\\.adresse@gmail\\.com"; $email)' \
 				"$file" >"$tmp"
-			chmod 644 "$tmp"
-			docker cp "$tmp" "$CONTAINER:/tmp/vorlage.json" >/dev/null
-			rm -f "$tmp"
-			if ! docker exec "$CONTAINER" n8n import:workflow --input=/tmp/vorlage.json >/dev/null 2>&1; then
+			if ! n8n_with_file "$tmp" import:workflow; then
+				rm -f "$tmp"
 				echo "::warning title=n8n::Die Vorlage $(basename "$file") liess sich nicht einspielen."
 				continue
 			fi
-			docker exec -u root "$CONTAINER" rm -f /tmp/vorlage.json
+			rm -f "$tmp"
 		fi
 		docker exec "$CONTAINER" sh -c "echo '$id' >> $marker"
+	done
+	publish_templates "$dir" "$marker"
+}
+
+# Veröffentlicht Vorlagen mit «automatischVeroeffentlichen», einmal pro Vorlage.
+# n8n verlangt, dass aufgerufene Workflows (die E-Mail-Vorlage) schon
+# veröffentlicht sind; bis dahin wird es bei jedem Start erneut versucht.
+publish_templates() {
+	local dir="$1" marker="$2" done_ids active file id name
+	done_ids=$(docker exec "$CONTAINER" sh -c "cat $marker 2>/dev/null || true")
+	active=$(docker exec "$CONTAINER" n8n list:workflow --active=true --onlyId 2>/dev/null || true)
+	for file in "$dir"/*.json; do
+		[ "$(jq -r '.meta.automatischVeroeffentlichen // false' "$file")" = "true" ] || continue
+		id=$(jq -r '.id' "$file")
+		name=$(jq -r '.name' "$file")
+		if grep -qxF "veroeffentlicht:$id" <<<"$done_ids"; then continue; fi
+		if grep -qxF "$id" <<<"$active" || docker exec "$CONTAINER" n8n publish:workflow --id="$id" >/dev/null 2>&1; then
+			echo "$name ist veröffentlicht."
+			docker exec "$CONTAINER" sh -c "echo 'veroeffentlicht:$id' >> $marker"
+		else
+			echo "::notice title=n8n::$name ist noch nicht veröffentlicht: Richte zuerst «📧 Ergebnis per E-Mail an mich» ein und tippe dort auf «Publish», danach in «$name» auch."
+		fi
 	done
 }
 
@@ -212,9 +259,11 @@ cmd_start() {
 		-e N8N_LISTEN_ADDRESS=0.0.0.0 \
 		-e N8N_EDITOR_BASE_URL="$url" \
 		-e WEBHOOK_URL="$url/" \
+		-e N8N_WEBHOOK_URL="$url/" \
 		-e N8N_PROXY_HOPS=1 \
 		-e GENERIC_TIMEZONE="$ZEITZONE" \
 		-e TZ="$ZEITZONE" \
+		-e N8N_RUNNERS_TASK_TIMEOUT=1800 \
 		"$N8N_IMAGE" >/dev/null
 
 	local ready=false
@@ -252,7 +301,8 @@ cmd_start() {
 	output url "$url"
 	echo "::notice title=n8n läuft bis ca. $until_time Uhr::$url"
 	echo
-	echo "    n8n läuft:  $url"
+	echo "    n8n läuft:     $url"
+	echo "    Kundensuche:   $url/form/kundensuche"
 	echo
 	summary <<EOF
 ## ✅ n8n läuft
@@ -261,6 +311,11 @@ cmd_start() {
 
 Melde dich mit der E-Mail und dem Passwort aus deinen Secrets an
 (\`N8N_OWNER_EMAIL\` / \`N8N_OWNER_PASSWORD\`).
+
+### 🔎 Kundensuche: [$url/form/kundensuche]($url/form/kundensuche)
+
+Login wie bei n8n. Die Liste kommt per E-Mail, sobald der Workflow
+«📧 Ergebnis per E-Mail an mich» eingerichtet und veröffentlicht ist.
 
 Läuft bis ca. **$until_time Uhr**. Vorher beenden: diesen Run abbrechen (*Cancel workflow*).
 Deine Workflows werden auch dann gespeichert.

@@ -111,6 +111,8 @@ CSV-Datei für Excel.
 2. In **🔎 Kundensuche** im Node **⚙️ Mein Angebot** dein Angebot und deinen
    Namen eintragen, der Name kommt unter jeden Entwurf. `mindestnote` legt
    fest, ab welcher Note eine Firma in die Liste kommt (Standard 6).
+   `ki_modell` ist das Gemini-Modell: `gemini-flash-lite-latest` (Standard,
+   schont das Gratis-Kontingent) oder `gemini-flash-latest` (bessere Texte).
 3. Einen Gemini-Schlüssel holen (gratis): https://aistudio.google.com/apikey.
    Im Node **KI-Bewertung (Gemini)** → Credential → *Create new* → Schlüssel
    einfügen.
@@ -137,7 +139,10 @@ CSV-Datei für Excel.
   Kurz-Check misst auf der Startseite HTTPS, Handy-Tauglichkeit, Seitentitel
   und Beschreibung für Google, Hauptüberschrift, Ladezeit, strukturierte Daten,
   die Vorschau beim Teilen, Bildbeschreibungen und das Copyright-Jahr.
-- Gemini bewertet je 10 Firmen in einer Anfrage und schreibt die Entwürfe. Die
+- Gemini bewertet je 15 Firmen in einer Anfrage und schreibt die Entwürfe,
+  eine Suche braucht also höchstens 2 Anfragen. Das Gratis-Konto von Google
+  erlaubt nur wenige Anfragen pro Tag und Modell, zum Beispiel 20. Für mehr
+  Suchen schaltest du in Google AI Studio die Abrechnung ein. Die
   Punkte im Kurz-Check misst das System selbst, nicht die KI. Was die Firma
   dort liest, stimmt also.
 - Klappt Gemini nicht, bewertet der Kurz-Check allein. Das passiert zum

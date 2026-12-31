@@ -100,19 +100,32 @@ ankommt, bekommst du als E-Mail. Ein Feld `betreff` bestimmt den Betreff.
 
 Findet Firmen einer Branche in einer Gemeinde oder einem Bezirk, prüft ihre
 Websites und schickt dir **nur die passenden Firmen** per E-Mail. Zu jeder
-Firma bekommst du eine Note von 1 bis 10, eine kurze Begründung und einen
-fertigen Mail-Entwurf mit einem **Kurz-Check der Website**. Dazu kommt eine
-CSV-Datei für Excel.
+Firma bekommst du:
+
+- eine Note von 1 bis 10 und eine kurze Begründung,
+- das passende Angebot und Ideen für weitere Produkte im Gespräch,
+- einen fertigen Mail-Entwurf mit einem **Kurz-Check** ihres Auftritts im
+  Internet.
+
+Dazu kommt eine CSV-Datei für Excel.
 
 **Einmal einrichten:**
 
 1. **📧 Ergebnis per E-Mail an mich** einrichten und veröffentlichen (siehe
    oben).
-2. In **🔎 Kundensuche** im Node **⚙️ Mein Angebot** dein Angebot und deinen
-   Namen eintragen, der Name kommt unter jeden Entwurf. `mindestnote` legt
-   fest, ab welcher Note eine Firma in die Liste kommt (Standard 6).
-   `ki_modell` ist das Gemini-Modell: `gemini-flash-lite-latest` (Standard,
-   schont das Gratis-Kontingent) oder `gemini-flash-latest` (bessere Texte).
+2. In **🔎 Kundensuche** den Node **⚙️ Mein Angebot** öffnen und deine zwei
+   Marken eintragen:
+   - `gastro` gilt für Restaurants, Cafés, Bars und Hotels.
+   - `standard` gilt für alle anderen Firmen.
+
+   Je Marke trägst du ein:
+   - den Namen,
+   - die Unterschrift unter den Entwürfen,
+   - die Adresse, von der du schreibst,
+   - womit der Knopf den Entwurf öffnet: `mailapp`, `gmail` oder `outlook`.
+
+   Darunter steht in `BRANCHEN` pro Branche der typische Einwand, deine Antwort
+   und deine Produkte. Das erste Produkt ist das Hauptangebot.
 3. Einen Gemini-Schlüssel holen (gratis): https://aistudio.google.com/apikey.
    Im Node **KI-Bewertung (Gemini)** → Credential → *Create new* → Schlüssel
    einfügen.
@@ -123,31 +136,45 @@ CSV-Datei für Excel.
 1. Im Run von **📱 n8n starten** den Link **🔎 Kundensuche** antippen. Er steht
    auch im Schritt *n8n starten*: `…trycloudflare.com/form/kundensuche`.
 2. Mit E-Mail und Passwort aus den Secrets anmelden.
-3. Gemeinde oder Bezirk eingeben (z. B. `Bezirk Baden`, `Wil SG`), dann die
-   Branche (z. B. `Restaurant`, `Coiffeur, Kosmetik`) und das Land. Danach
-   **Suchen** antippen.
-4. Nach 1 bis 5 Minuten kommt die Liste per E-Mail. **Entwurf öffnen** öffnet
-   die Mail an die Firma in deiner Mail-App. Lies sie, pass sie an und schick
-   sie selbst.
+3. Gemeinde oder Bezirk eingeben (z. B. `Bezirk Baden`, `Wil SG`). Dann eine
+   oder mehrere Branchen eingeben (z. B. `Restaurant` oder
+   `Restaurant, Garage`) und das Land wählen. Danach **Suchen** antippen.
+4. Nach 1 bis 5 Minuten kommt die Liste per E-Mail, nach Marke getrennt.
+   **Entwurf öffnen** öffnet die Mail an die Firma. Lies sie, pass sie an und
+   schick sie selbst.
+
+**So ist ein Entwurf aufgebaut:**
+
+1. Eine Beobachtung zu genau dieser Firma, zum Beispiel «Sie verkaufen Ihre
+   Occasionen über AutoScout24».
+2. Der typische Einwand der Branche wird vorweggenommen und beantwortet.
+3. Genau ein Angebot, als Nutzen für die Firma.
+4. Der nächste Schritt, zum Beispiel ein Gratis-Post aus drei Fotos.
+5. Der Kurz-Check mit den 3 wichtigsten Mängeln und 2 Stärken.
+6. Ein Satz zum Abmelden, dann der Gruss.
 
 **So entsteht die Bewertung:**
 
 - Die Firmen stammen aus OpenStreetMap (gratis, ohne Konto). Fehlt dort die
   E-Mail, sucht das System sie auf der Website, im Impressum und auf der
   Kontaktseite.
-- Geprüft werden bis zu 30 Firmen, die mit E-Mail-Adresse zuerst. Der
-  Kurz-Check misst auf der Startseite HTTPS, Handy-Tauglichkeit, Seitentitel
-  und Beschreibung für Google, Hauptüberschrift, Ladezeit, strukturierte Daten,
-  die Vorschau beim Teilen, Bildbeschreibungen und das Copyright-Jahr.
-- Gemini bewertet je 15 Firmen in einer Anfrage und schreibt die Entwürfe,
-  eine Suche braucht also höchstens 2 Anfragen. Das Gratis-Konto von Google
-  erlaubt nur wenige Anfragen pro Tag und Modell, zum Beispiel 20. Für mehr
-  Suchen schaltest du in Google AI Studio die Abrechnung ein. Die
-  Punkte im Kurz-Check misst das System selbst, nicht die KI. Was die Firma
-  dort liest, stimmt also.
-- Klappt Gemini nicht, bewertet der Kurz-Check allein. Das passiert zum
-  Beispiel, wenn das Gratis-Kontingent für den Tag aufgebraucht ist. Der
-  Entwurf kommt dann aus einer Vorlage, und die Mail weist darauf hin.
+- Filialen von Ketten (Migros, Coop, AMAG …) lässt das System weg. Mit
+  `KETTEN_WEGLASSEN = false` bewertet es sie mit.
+- Geprüft werden bis zu 30 Firmen, die mit E-Mail-Adresse zuerst. Gemessen wird
+  nur die Startseite: Handy, HTTPS, Ladezeit, Beschreibung für Google,
+  Vorschaubild, Bildbeschreibungen und das Copyright-Jahr. Je nach Branche
+  kommen dazu: verlinkte Social-Media-Profile, Speisekarte als PDF,
+  Online-Reservation, Online-Terminbuchung und ein Anfrageformular.
+- Verlinkte Plattformen wie AutoScout24, TheFork oder Instagram erkennt das
+  System. Der Entwurf knüpft daran an.
+- Gemini bewertet je 15 Firmen in einer Anfrage und schreibt die Entwürfe. Eine
+  Suche braucht also höchstens 2 Anfragen. Die Punkte im Kurz-Check misst das
+  System selbst, nicht die KI.
+- Das Gratis-Konto von Google erlaubt nur wenige Anfragen pro Tag und Modell,
+  zum Beispiel 20. Für mehr Suchen schaltest du in Google AI Studio die
+  Abrechnung ein. `KI_MODELL` im Node **⚙️ Mein Angebot** wählt das Modell.
+- Klappt Gemini nicht, bewertet der Kurz-Check allein. Der Entwurf kommt dann
+  aus einer Vorlage mit denselben Argumenten, und die Mail weist darauf hin.
 
 **Branchen:** Viele deutsche Wörter kennt das System (Restaurant, Café,
 Coiffeur, Garage, Bäckerei, Zahnarzt, Treuhand …). Unbekannte Wörter sucht es

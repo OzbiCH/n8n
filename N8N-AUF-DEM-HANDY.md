@@ -27,6 +27,41 @@ Browser «Desktop-Website».
    Den Link findest du auch im Schritt *n8n starten*.
 4. Mit E-Mail und Passwort aus den Secrets einloggen.
 
+## Button auf dem Home-Bildschirm
+
+**Einfach, ohne Token:** Öffne im Handy-Browser
+<https://github.com/OzbiCH/n8n/actions/workflows/n8n-handy.yml>, tippe auf
+**Teilen** → **Zum Home-Bildschirm** (Android: **⋮** → **Zum Startbildschirm
+hinzufügen**). Das Symbol öffnet die Seite mit dem Knopf **Run workflow**.
+
+**Ein Tipp startet n8n sofort:** Dafür braucht der Button einen eigenen Token.
+
+1. Token erstellen: <https://github.com/settings/personal-access-tokens/new>
+   - Repository access: **Only select repositories** → `OzbiCH/n8n`
+   - Permissions → Repository permissions → **Actions: Read and write**
+   - **Generate token** und den Token kopieren. Er gehört nur in den Button,
+     nirgendwo sonst hin.
+2. Den Button bauen. Er schickt diese Anfrage:
+   - Methode **POST** an
+     `https://api.github.com/repos/OzbiCH/n8n/actions/workflows/n8n-handy.yml/dispatches`
+   - Header `Authorization`: `Bearer DEIN_TOKEN`
+   - Header `Accept`: `application/vnd.github+json`
+   - Inhalt (JSON): `{"ref": "master", "inputs": {"dauer": "2 Stunden"}}`
+
+   **iPhone (App Kurzbefehle):** **+** → Aktion **Inhalte von URL abrufen** →
+   URL von oben, Methode POST, die zwei Header, *Hauptteil anfordern* = JSON mit
+   `ref` = `master` und `inputs` (Wörterbuch) mit `dauer` = `2 Stunden`. Danach
+   die Aktion **URLs öffnen** mit
+   `https://github.com/OzbiCH/n8n/actions/workflows/n8n-handy.yml`, damit du
+   gleich den Link siehst. Dann **Teilen** → **Zum Home-Bildschirm**.
+
+   **Android (App «HTTP Shortcuts» aus dem Play Store):** neuer Shortcut →
+   Methode POST, URL, die zwei Header, Request Body *Custom Text* mit Typ
+   `application/json` und dem JSON von oben. Den Shortcut dann auf den
+   Startbildschirm legen.
+
+Nach dem Tippen dauert es 1 bis 2 Minuten, bis der Link im Run steht.
+
 ## Beenden
 
 Den Run abbrechen (**Cancel workflow**). Sonst endet er nach der gewählten Dauer

@@ -1,0 +1,791 @@
+{
+  "name": "Lead-Finder (kostenlos, OpenStreetMap)",
+  "nodes": [
+    {
+      "name": "Formular: Suche starten",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -560,
+        0
+      ],
+      "webhookId": "c6d08e7b-c8e9-4651-af53-39e5917068ec",
+      "parameters": {
+        "formTitle": "Lead-Finder",
+        "formDescription": "Findet lokale Firmen ohne oder mit veralteter Website. Daten: OpenStreetMap. Die Suche dauert je nach Anzahl 1 bis 5 Minuten.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Branche",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Restaurant"
+                  },
+                  {
+                    "option": "Café"
+                  },
+                  {
+                    "option": "Bar / Kneipe"
+                  },
+                  {
+                    "option": "Imbiss / Take-away"
+                  },
+                  {
+                    "option": "Bäckerei / Konditorei"
+                  },
+                  {
+                    "option": "Metzgerei"
+                  },
+                  {
+                    "option": "Coiffeur / Friseur"
+                  },
+                  {
+                    "option": "Kosmetik / Nagelstudio"
+                  },
+                  {
+                    "option": "Physiotherapie"
+                  },
+                  {
+                    "option": "Zahnarzt"
+                  },
+                  {
+                    "option": "Arztpraxis"
+                  },
+                  {
+                    "option": "Tierarzt"
+                  },
+                  {
+                    "option": "Fitnessstudio"
+                  },
+                  {
+                    "option": "Hotel / Pension"
+                  },
+                  {
+                    "option": "Autowerkstatt"
+                  },
+                  {
+                    "option": "Elektriker"
+                  },
+                  {
+                    "option": "Sanitär / Heizung"
+                  },
+                  {
+                    "option": "Maler"
+                  },
+                  {
+                    "option": "Schreiner / Tischler"
+                  },
+                  {
+                    "option": "Dachdecker"
+                  },
+                  {
+                    "option": "Blumenladen"
+                  },
+                  {
+                    "option": "Optiker"
+                  },
+                  {
+                    "option": "Fahrschule"
+                  },
+                  {
+                    "option": "Immobilienmakler"
+                  },
+                  {
+                    "option": "Steuerberater / Treuhand"
+                  },
+                  {
+                    "option": "Anwalt"
+                  },
+                  {
+                    "option": "Andere (OSM-Tag unten angeben)"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Stadt",
+              "placeholder": "z. B. Augsburg",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Eigener OSM-Tag (optional)",
+              "placeholder": "z. B. shop=bicycle"
+            },
+            {
+              "fieldLabel": "Max. Firmen",
+              "fieldType": "number",
+              "placeholder": "50 (höchstens 300)"
+            }
+          ]
+        },
+        "options": {
+          "path": "lead-finder",
+          "buttonLabel": "Leads suchen",
+          "appendAttribution": false
+        }
+      },
+      "id": "78e1714a-3edc-4577-a8e5-67dc1fb02820"
+    },
+    {
+      "name": "Manuell starten",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        220
+      ],
+      "parameters": {},
+      "id": "cb6c4b3a-bbc2-4d8a-aa9b-a68d205e55e4"
+    },
+    {
+      "name": "Einstellungen",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -320,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2687fc14-8574-4478-a577-394256daddbe",
+              "name": "branche",
+              "value": "={{ $json['Branche'] || 'Coiffeur / Friseur' }}",
+              "type": "string"
+            },
+            {
+              "id": "ea704bfd-bdea-41c5-ae49-0ada8b2c43c7",
+              "name": "stadt",
+              "value": "={{ $json['Stadt'] || 'Augsburg' }}",
+              "type": "string"
+            },
+            {
+              "id": "74d20833-4b7f-43f0-a338-a80c6ea19220",
+              "name": "eigenerTag",
+              "value": "={{ $json['Eigener OSM-Tag (optional)'] || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f5724bc2-b124-4dad-abf9-5a44451fec70",
+              "name": "maxFirmen",
+              "value": "={{ Math.min(Number($json['Max. Firmen']) || 50, 300) }}",
+              "type": "number"
+            },
+            {
+              "id": "befca0b1-4ccd-4c04-a7b3-395e0ab6b4ee",
+              "name": "overpassUrl",
+              "value": "https://overpass-api.de/api/interpreter",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3553dc07-87f0-4002-ab3a-29533cd98715"
+    },
+    {
+      "name": "Overpass-Abfrage bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -100,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Branche -> OpenStreetMap-Tags. Neue Branche? Hier eine Zeile ergänzen\n// und im Formular-Node \"Branche\" dieselbe Option hinzufügen.\nconst BRANCHEN = {\n  'Restaurant': [['amenity', 'restaurant']],\n  'Café': [['amenity', 'cafe']],\n  'Bar / Kneipe': [['amenity', 'bar'], ['amenity', 'pub']],\n  'Imbiss / Take-away': [['amenity', 'fast_food']],\n  'Bäckerei / Konditorei': [['shop', 'bakery'], ['shop', 'pastry']],\n  'Metzgerei': [['shop', 'butcher']],\n  'Coiffeur / Friseur': [['shop', 'hairdresser']],\n  'Kosmetik / Nagelstudio': [['shop', 'beauty']],\n  'Physiotherapie': [['healthcare', 'physiotherapist'], ['amenity', 'physiotherapist']],\n  'Zahnarzt': [['amenity', 'dentist']],\n  'Arztpraxis': [['amenity', 'doctors']],\n  'Tierarzt': [['amenity', 'veterinary']],\n  'Fitnessstudio': [['leisure', 'fitness_centre']],\n  'Hotel / Pension': [['tourism', 'hotel'], ['tourism', 'guest_house']],\n  'Autowerkstatt': [['shop', 'car_repair']],\n  'Elektriker': [['craft', 'electrician']],\n  'Sanitär / Heizung': [['craft', 'plumber'], ['craft', 'hvac']],\n  'Maler': [['craft', 'painter']],\n  'Schreiner / Tischler': [['craft', 'carpenter']],\n  'Dachdecker': [['craft', 'roofer']],\n  'Blumenladen': [['shop', 'florist']],\n  'Optiker': [['shop', 'optician']],\n  'Fahrschule': [['amenity', 'driving_school']],\n  'Immobilienmakler': [['office', 'estate_agent']],\n  'Steuerberater / Treuhand': [['office', 'tax_advisor'], ['office', 'accountant']],\n  'Anwalt': [['office', 'lawyer']],\n};\n\nconst cfg = $input.first().json;\nconst eigenerTag = String(cfg.eigenerTag || '').trim();\nlet tags;\nif (eigenerTag) {\n  const m = eigenerTag.match(/^([a-z_:]+)=([a-z0-9_:-]+)$/i);\n  if (!m) throw new Error(`Eigener OSM-Tag \"${eigenerTag}\" hat das falsche Format. Beispiel: shop=bicycle`);\n  tags = [[m[1], m[2]]];\n} else {\n  tags = BRANCHEN[cfg.branche];\n  if (!tags) {\n    throw new Error(`Für \"${cfg.branche}\" bitte einen eigenen OSM-Tag angeben (z. B. shop=bicycle) oder die Branche im Node \"Overpass-Abfrage bauen\" ergänzen.`);\n  }\n}\n\nconst stadt = String(cfg.stadt || '').trim();\nif (!stadt) throw new Error('Bitte eine Stadt angeben.');\n\nconst esc = (s) => s.replace(/\\\\/g, '\\\\\\\\').replace(/\"/g, '\\\\\"');\nconst filter = tags.map(([k, v]) => `  nwr[\"${k}\"=\"${v}\"](area.suchgebiet);`).join('\\n');\nconst query = `[out:json][timeout:90];\narea[\"boundary\"=\"administrative\"][\"name\"=\"${esc(stadt)}\"]->.suchgebiet;\n(\n${filter}\n);\nout center tags;`;\n\nreturn [{ json: { ...cfg, stadt, branche: eigenerTag || cfg.branche, query } }];\n"
+      },
+      "id": "1ddf1a2e-0214-42f1-aaa0-c2c60784c931"
+    },
+    {
+      "name": "OpenStreetMap abfragen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        120,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.overpassUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-lead-finder/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "data",
+              "value": "={{ $json.query }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "4431775e-f7d7-4a7c-a4ee-d77b58a11605"
+    },
+    {
+      "name": "Firmen aufbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Macht aus der OpenStreetMap-Antwort eine Firmenliste.\nconst cfg = $('Overpass-Abfrage bauen').first().json;\nconst elements = $input.first().json.elements ?? [];\nconst stadtKlein = cfg.stadt.toLowerCase();\n\n// Diese Adressen sind keine eigene Website, sondern nur ein Profil.\nconst PROFIL_SEITEN = [\n  'facebook.com', 'fb.com', 'instagram.com', 'tiktok.com', 'linktr.ee', 'linkedin.com',\n  'xing.com', 'youtube.com', 'twitter.com', 'x.com', 'wa.me', 'business.site', 'g.page',\n  'google.com', 'goo.gl', 'yelp.com', 'yelp.de', 'tripadvisor.com', 'tripadvisor.de',\n];\n\nconst gesehen = new Set();\nconst firmen = [];\nfor (const el of elements) {\n  const t = el.tags ?? {};\n  const name = String(t.name || '').trim();\n  if (!name) continue;\n  // Filialen von Ketten (in OSM mit Marken-ID) kaufen keine lokale Website.\n  if (t['brand:wikidata']) continue;\n  // Gleichnamige Orte/Kantone: nur Adressen in der gesuchten Stadt (oder ohne Ortsangabe).\n  if (t['addr:city'] && t['addr:city'].toLowerCase() !== stadtKlein) continue;\n\n  const strasse = [t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' ');\n  const schluessel = `${name}|${strasse}`.toLowerCase();\n  if (gesehen.has(schluessel)) continue;\n  gesehen.add(schluessel);\n\n  let website = String(t.website || t['contact:website'] || t.url || '').trim().split(/[;\\s]+/)[0];\n  if (website && !/^https?:\\/\\//i.test(website)) website = `http://${website}`;\n  // Kein URL-Objekt: steht in der Code-Sandbox von n8n nicht überall zur Verfügung.\n  const host = (website.match(/^https?:\\/\\/([^/?#:\\s]+)/i)?.[1] ?? '').toLowerCase().replace(/^www\\./, '');\n  if (!host) website = '';\n  const nurProfil = !!host && PROFIL_SEITEN.some((p) => host === p || host.endsWith(`.${p}`));\n  const ort = t['addr:city'] || cfg.stadt;\n\n  firmen.push({\n    json: {\n      firma: name,\n      branche: cfg.branche,\n      strasse,\n      plz: t['addr:postcode'] || '',\n      ort,\n      telefon: t.phone || t['contact:phone'] || t['contact:mobile'] || '',\n      website,\n      nurProfil,\n      hatWebsite: !!website && !nurProfil,\n      oeffnungszeiten: t.opening_hours || '',\n      googleSuche: `https://www.google.com/search?q=${encodeURIComponent(`${name} ${ort}`)}`,\n      osmLink: `https://www.openstreetmap.org/${el.type}/${el.id}`,\n    },\n  });\n  if (firmen.length >= cfg.maxFirmen) break;\n}\n\nif (!firmen.length) {\n  throw new Error(\n    `Keine Firmen gefunden (Branche \"${cfg.branche}\", Stadt \"${cfg.stadt}\"). ` +\n      'Den Stadtnamen so schreiben wie in OpenStreetMap, z. B. \"Frankfurt am Main\".',\n  );\n}\nreturn firmen;\n"
+      },
+      "id": "bf286f58-8164-49e9-a1af-05e86b895ddc"
+    },
+    {
+      "name": "Hat eigene Website?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0973b0df-953f-4cde-a94b-d39b1838deb5",
+              "leftValue": "={{ $json.hatWebsite }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7f06745c-7f3c-451b-a5ab-c762b13dcd60"
+    },
+    {
+      "name": "Website laden (HTTPS)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        -20
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "url": "={{ $json.website.replace(/^http:\\/\\//i, 'https://') }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+            },
+            {
+              "name": "Accept",
+              "value": "text/html,application/xhtml+xml"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 300
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "18991cbd-f852-4ee8-abcd-154829d5105c"
+    },
+    {
+      "name": "HTTPS-Ergebnis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        -20
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Ergebnis des HTTPS-Abrufs an die Firma hängen.\nconst firma = $('Hat eigene Website?').item.json;\nconst r = $json;\nconst ok = r.error === undefined && typeof r.statusCode === 'number';\nreturn {\n  json: {\n    ...firma,\n    httpsOk: ok,\n    abruf: ok ? { protokoll: 'https', status: r.statusCode, html: String(r.data ?? r.body ?? '').slice(0, 200000) } : null,\n    fehlerHttps: ok ? '' : String(r.error?.message ?? r.error ?? 'unbekannter Fehler').slice(0, 300),\n  },\n};\n"
+      },
+      "id": "f7f16b9a-e1b2-4ff8-ad02-d531bcc71ebd"
+    },
+    {
+      "name": "HTTPS fehlgeschlagen?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1240,
+        -20
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e2dbfdf7-afbf-43c3-a798-7d6eae746c9d",
+              "leftValue": "={{ $json.httpsOk }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3428aece-7d50-4a01-a06a-a4c7f2df38ee"
+    },
+    {
+      "name": "Website laden (HTTP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        -140
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "url": "={{ $json.website.replace(/^https:\\/\\//i, 'http://') }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+            },
+            {
+              "name": "Accept",
+              "value": "text/html,application/xhtml+xml"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 300
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "df5acb3d-3990-4d13-a019-9f659278a3e4"
+    },
+    {
+      "name": "HTTP-Ergebnis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1700,
+        -140
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// HTTPS ging nicht. Ergebnis des HTTP-Abrufs an die Firma hängen.\nconst firma = $('HTTPS fehlgeschlagen?').item.json;\nconst r = $json;\nconst ok = r.error === undefined && typeof r.statusCode === 'number';\nreturn {\n  json: {\n    ...firma,\n    abruf: ok ? { protokoll: 'http', status: r.statusCode, html: String(r.data ?? r.body ?? '').slice(0, 200000) } : null,\n    fehlerHttp: ok ? '' : String(r.error?.message ?? r.error ?? 'unbekannter Fehler').slice(0, 300),\n  },\n};\n"
+      },
+      "id": "31ca46f6-cd0e-40e4-acb3-a1e47fb2f4a2"
+    },
+    {
+      "name": "Alle Firmen zusammenführen",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1940,
+        100
+      ],
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "08315cdc-18f8-4c01-a7ee-2ed69663d9f8"
+    },
+    {
+      "name": "Lead-Score berechnen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Bewertet jede Firma: je höher der Score, desto mehr Bedarf an einer neuen Website.\nconst jahr = new Date().getFullYear();\n\nconst fehlerText = (msg) => {\n  const m = String(msg || '');\n  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(m)) return 'Domain nicht gefunden (evtl. abgelaufen)';\n  if (/ECONNREFUSED/i.test(m)) return 'Server lehnt Verbindung ab';\n  if (/timeout|ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED/i.test(m)) return 'Zeitüberschreitung';\n  if (/certificate|self[- ]signed|altname|CERT_|UNABLE_TO_VERIFY/i.test(m)) return 'SSL-Zertifikat ungültig';\n  return 'nicht erreichbar';\n};\n\nconst BAUKASTEN = [\n  [/jimdo/i, 'Jimdo'], [/wixstatic|wix\\.com/i, 'Wix'], [/webnode/i, 'Webnode'], [/weebly/i, 'Weebly'],\n  [/site123/i, 'SITE123'], [/mywebsite|ionos/i, 'IONOS MyWebsite'], [/strato/i, 'STRATO Baukasten'],\n];\n\nconst leads = [];\nfor (const item of $input.all()) {\n  const f = item.json;\n  const gruende = [];\n  let score = 0;\n  let status = 'Website geprüft';\n  const plus = (punkte, text) => {\n    score += punkte;\n    gruende.push(text);\n  };\n\n  if (f.nurProfil) {\n    status = 'Nur Social-Media-Profil';\n    plus(60, 'Keine eigene Website, nur ein Profil (z. B. Facebook/Instagram)');\n  } else if (!f.hatWebsite) {\n    status = 'Keine Website';\n    plus(60, 'Keine Website in OpenStreetMap eingetragen (vor Kontakt kurz googeln)');\n  } else if (!f.abruf) {\n    status = 'Nicht erreichbar';\n    plus(45, `Website nicht erreichbar: ${fehlerText(f.fehlerHttp || f.fehlerHttps)}`);\n  } else if ([401, 403, 429].includes(f.abruf.status)) {\n    status = `Nicht prüfbar (Status ${f.abruf.status})`;\n    gruende.push('Seite blockiert automatische Abrufe, bitte von Hand ansehen');\n  } else if (f.abruf.status >= 400) {\n    status = `Fehlerseite (Status ${f.abruf.status})`;\n    plus(45, `Website liefert einen Fehler (Status ${f.abruf.status})`);\n  } else {\n    const html = f.abruf.html;\n    if (!f.httpsOk) {\n      plus(25, fehlerText(f.fehlerHttps) === 'SSL-Zertifikat ungültig'\n        ? 'SSL-Zertifikat ungültig (Browser zeigt Warnung)'\n        : 'Kein HTTPS (Browser warnt: Nicht sicher)');\n    }\n    if (!/<meta[^>]+name\\s*=\\s*[\"']?viewport/i.test(html)) {\n      plus(25, 'Nicht fürs Handy optimiert (kein Viewport)');\n    }\n    if (/<frameset|<marquee|\\.swf[\"'?]|<font[\\s>]|<center>/i.test(html)) {\n      plus(15, 'Sehr alte Technik (Frames, Flash oder Font-Tags)');\n    }\n    const jahre = [...html.matchAll(/(?:©|&copy;|&#169;|copyright)[^0-9<]{0,20}((?:19|20)\\d{2})(?:\\s*[-–—]\\s*((?:19|20)\\d{2}))?/gi)]\n      .map((m) => Number(m[2] || m[1]))\n      .filter((j) => j <= jahr);\n    if (jahre.length) {\n      const neuestes = Math.max(...jahre);\n      if (neuestes <= jahr - 4) plus(15, `Copyright ${neuestes}: seit Jahren nicht gepflegt`);\n      else if (neuestes <= jahr - 2) plus(8, `Copyright ${neuestes}`);\n    }\n    const generator =\n      html.match(/<meta[^>]+name\\s*=\\s*[\"']?generator[\"']?[^>]*content\\s*=\\s*[\"']([^\"']+)/i)?.[1] ??\n      html.match(/<meta[^>]+content\\s*=\\s*[\"']([^\"']+)[\"'][^>]*name\\s*=\\s*[\"']?generator/i)?.[1] ??\n      '';\n    const wp = generator.match(/wordpress\\s+(\\d+)\\.(\\d+)/i);\n    if (wp && Number(wp[1]) < 6) plus(10, `Veraltetes WordPress ${wp[1]}.${wp[2]}`);\n    if (/joomla!?\\s*[123]\\./i.test(generator)) plus(10, `Veraltetes ${generator.trim()}`);\n    const baukasten = BAUKASTEN.find(([re]) => re.test(generator) || re.test(html.slice(0, 50000)));\n    if (baukasten) plus(5, `Baukasten-Website (${baukasten[1]})`);\n    if (!/<title[^>]*>\\s*[^<\\s]/i.test(html)) plus(5, 'Kein Seitentitel');\n    if (!/<meta[^>]+name\\s*=\\s*[\"']?description/i.test(html)) plus(5, 'Keine Meta-Beschreibung (schwach bei Google)');\n  }\n\n  score = Math.min(score, 100);\n  leads.push({\n    json: {\n      Score: score,\n      Priorität: score >= 50 ? 'Hoch' : score >= 25 ? 'Mittel' : 'Niedrig',\n      Firma: f.firma,\n      Branche: f.branche,\n      Adresse: [f.strasse, [f.plz, f.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '),\n      Telefon: f.telefon,\n      Website: f.website,\n      Status: status,\n      Gründe: gruende.join('; ') || 'Website wirkt in Ordnung',\n      Öffnungszeiten: f.oeffnungszeiten,\n      'Google-Suche': f.googleSuche,\n      'OSM-Eintrag': f.osmLink,\n    },\n  });\n}\n\nleads.sort((a, b) => b.json.Score - a.json.Score || a.json.Firma.localeCompare(b.json.Firma));\nreturn leads;\n"
+      },
+      "id": "1ea9ae17-2dfe-40a8-adf5-7de68613ac8d"
+    },
+    {
+      "name": "Als Excel-Datei",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        2380,
+        100
+      ],
+      "parameters": {
+        "operation": "xlsx",
+        "options": {
+          "fileName": "={{ ('Leads ' + $('Overpass-Abfrage bauen').first().json.branche + ' ' + $('Overpass-Abfrage bauen').first().json.stadt + ' ' + $now.toFormat('yyyy-MM-dd')).replace(/[\\\\/:*?\"<>|]+/g, '-') + '.xlsx' }}",
+          "sheetName": "Leads",
+          "headerRow": true
+        }
+      },
+      "id": "9fc6b82a-b0ba-4e1b-a3bd-b62dd9e58ed2"
+    },
+    {
+      "name": "Über Formular gestartet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2600,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "368e22c3-2fb4-43b7-ae96-aae2b4eb688c",
+              "leftValue": "={{ $('Formular: Suche starten').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d0585097-ee90-4990-a699-0303d920895d"
+    },
+    {
+      "name": "Formular: Datei zurückgeben",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        2820,
+        0
+      ],
+      "webhookId": "1f0e5f4f-5f6f-4e54-a75e-ab21ae9736ac",
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "returnBinary",
+        "completionTitle": "Fertig!",
+        "completionMessage": "={{ $('Lead-Score berechnen').all().length }} Firmen geprüft, davon {{ $('Lead-Score berechnen').all().filter(i => i.json['Priorität'] === 'Hoch').length }} mit hoher Priorität. Die Excel-Datei wird heruntergeladen.",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "6a4905dd-491f-4c0c-acae-38cb7be63b1e"
+    },
+    {
+      "name": "Übersicht",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -820,
+        -420
+      ],
+      "parameters": {
+        "content": "## Lead-Finder (kostenlos)\nFindet lokale Firmen **ohne oder mit veralteter Website** und sortiert sie nach Bedarf.\n\n**Starten**\n- Formular: Workflow veröffentlichen/aktivieren, dann die Production-URL im Node \"Formular: Suche starten\" öffnen. Am Ende kommt eine Excel-Datei zurück.\n- Oder im Editor: Werte im Node \"Einstellungen\" ändern, \"Execute workflow\" klicken. Die Datei liegt im Node \"Als Excel-Datei\".\n\n**Kosten:** 0 €. Firmendaten von OpenStreetMap (Overpass-API), keine API-Keys, keine Kreditkarte.\n\n**Fair nutzen:** Die öffentliche Overpass-API ist für moderate Nutzung gedacht. Ein paar Suchen am Tag sind kein Problem.\n\n**Kontakt:** Werbe-Mails ohne Einwilligung sind in Deutschland und der Schweiz unzulässig, auch an Firmen. Deshalb sammelt der Workflow keine E-Mail-Adressen. Besser: Brief mit kurzem Website-Check oder persönlich vorbeigehen.",
+        "width": 560,
+        "height": 400,
+        "color": 7
+      },
+      "id": "f2371560-dce1-4bd6-af8d-176f8a52e189"
+    },
+    {
+      "name": "Hinweis Datenquelle",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -140,
+        -240
+      ],
+      "parameters": {
+        "content": "### Datenquelle\nOpenStreetMap kennt nicht jede Firma und nicht jede Website.\n\"Keine Website\" bedeutet: in OSM ist keine eingetragen. Vor dem Kontakt kurz googeln (Link steht in der Tabelle).\n\nStadtname so schreiben wie in OSM, z. B. \"Frankfurt am Main\".\nFilialen von Ketten werden ausgelassen.",
+        "width": 420,
+        "height": 260,
+        "color": 5
+      },
+      "id": "71c2ebcf-aab9-45fa-adee-73aec24b1b9d"
+    },
+    {
+      "name": "Hinweis Bewertung",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2100,
+        -320
+      ],
+      "parameters": {
+        "content": "### So wird bewertet (max. 100)\n- Keine Website / nur Social-Media-Profil: 60\n- Website nicht erreichbar oder Fehlerseite: 45\n- Kein HTTPS oder ungültiges Zertifikat: 25\n- Nicht fürs Handy optimiert: 25\n- Frames, Flash, Font-Tags: 15\n- Copyright 4+ Jahre alt: 15 (2–3 Jahre: 8)\n- WordPress < 6 / altes Joomla: 10\n- Baukasten, kein Titel, keine Meta-Beschreibung: je 5\n\nPriorität: **Hoch** ab 50, **Mittel** ab 25, sonst Niedrig.\nPunkte anpassen im Node \"Lead-Score berechnen\".",
+        "width": 440,
+        "height": 380,
+        "color": 4
+      },
+      "id": "90543825-16c4-4ad4-adb3-f72f4460c7e9"
+    }
+  ],
+  "connections": {
+    "Formular: Suche starten": {
+      "main": [
+        [
+          {
+            "node": "Einstellungen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manuell starten": {
+      "main": [
+        [
+          {
+            "node": "Einstellungen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Einstellungen": {
+      "main": [
+        [
+          {
+            "node": "Overpass-Abfrage bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Overpass-Abfrage bauen": {
+      "main": [
+        [
+          {
+            "node": "OpenStreetMap abfragen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenStreetMap abfragen": {
+      "main": [
+        [
+          {
+            "node": "Firmen aufbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firmen aufbereiten": {
+      "main": [
+        [
+          {
+            "node": "Hat eigene Website?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hat eigene Website?": {
+      "main": [
+        [
+          {
+            "node": "Website laden (HTTPS)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alle Firmen zusammenführen",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Website laden (HTTPS)": {
+      "main": [
+        [
+          {
+            "node": "HTTPS-Ergebnis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTPS-Ergebnis": {
+      "main": [
+        [
+          {
+            "node": "HTTPS fehlgeschlagen?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTPS fehlgeschlagen?": {
+      "main": [
+        [
+          {
+            "node": "Website laden (HTTP)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alle Firmen zusammenführen",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Website laden (HTTP)": {
+      "main": [
+        [
+          {
+            "node": "HTTP-Ergebnis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP-Ergebnis": {
+      "main": [
+        [
+          {
+            "node": "Alle Firmen zusammenführen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alle Firmen zusammenführen": {
+      "main": [
+        [
+          {
+            "node": "Lead-Score berechnen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead-Score berechnen": {
+      "main": [
+        [
+          {
+            "node": "Als Excel-Datei",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Als Excel-Datei": {
+      "main": [
+        [
+          {
+            "node": "Über Formular gestartet?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Über Formular gestartet?": {
+      "main": [
+        [
+          {
+            "node": "Formular: Datei zurückgeben",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

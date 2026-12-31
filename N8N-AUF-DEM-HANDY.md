@@ -123,13 +123,16 @@ Dazu kommt eine CSV-Datei für Excel.
    - die Unterschrift unter den Entwürfen,
    - die Adresse, von der du schreibst,
    - womit der Knopf den Entwurf öffnet: `mailapp`, `gmail` oder `outlook`,
+   - die Farbe der Marke in der Liste,
    - den Ton: `anrede` ist `ihr` (kollegial ans ganze Team) oder `sie`
      (geschäftlich), dazu erste Zeile, Gruss und ein Satz, wie es klingen soll,
    - bei `staerken` was für dich spricht. Die KI nimmt höchstens einen Punkt
      pro Mail.
 
-   Darunter steht in `BRANCHEN` pro Branche der typische Einwand, deine Antwort
-   und deine Produkte. Das erste Produkt ist das Hauptangebot.
+   Darunter steht in `BRANCHEN` pro Branche der typische Einwand, deine Antwort,
+   wie du das Hauptangebot in einfachen Worten erklärst (`pitch`) und deine
+   Produkte. Das erste Produkt ist das Hauptangebot. Schreib die Texte so, wie
+   du sie am Telefon sagen würdest.
 3. Einen Gemini-Schlüssel holen (gratis): https://aistudio.google.com/apikey.
    Im Node **KI-Bewertung (Gemini)** → Credential → *Create new* → Schlüssel
    einfügen.
@@ -151,14 +154,19 @@ Dazu kommt eine CSV-Datei für Excel.
 
 1. Die erste Zeile der Marke, zum Beispiel «Hallo zusammen» oder «Guten Tag».
 2. Eine Beobachtung zu genau dieser Firma, zum Beispiel «Eure Speisekarte ist
-   als PDF drauf» oder «Auf der Startseite fehlt eine Online-Terminbuchung».
-3. Der typische Einwand der Branche wird vorweggenommen und beantwortet.
-4. Genau ein Angebot, als Nutzen für die Firma.
-5. Der nächste Schritt, zum Beispiel ein kurzes Gespräch.
-6. Der Kurz-Check mit den 3 wichtigsten Mängeln und 2 Stärken.
-7. Ein Satz zum Abmelden, dann der Gruss der Marke.
+   als PDF drauf» oder «Auf der Startseite fehlt eine Online-Terminbuchung»,
+   mit etwas, das nur auf ihrer Startseite steht.
+3. Genau ein Angebot, als Nutzen für die Firma. Den typischen Einwand der
+   Branche nimmt der Text nebenbei auf.
+4. Der nächste Schritt, zum Beispiel ein kurzer Besuch oder ein Gespräch.
+5. Ein Satz zum Abmelden, dann der Gruss und die Unterschrift der Marke.
+6. Ein PS mit bis zu drei weiteren Punkten aus dem Kurz-Check.
 
 Die ganze Mail bleibt in der Anrede der Marke, also nur «ihr» oder nur «Sie».
+Sie soll klingen, als hättest du sie selbst geschrieben: kurze Sätze, keine
+Werbewörter, keine Emojis, keine Gedankenstriche, keine zwei Mails gleich. In
+der Liste siehst du nur den persönlichen Teil und das PS. **Entwurf öffnen**
+zeigt die ganze Mail.
 
 **So entsteht die Bewertung:**
 
@@ -174,7 +182,7 @@ Die ganze Mail bleibt in der Anrede der Marke, also nur «ihr» oder nur «Sie»
   Vorschaubild, Bildbeschreibungen und das Copyright-Jahr. Je nach Branche
   kommen dazu: Speisekarte (als PDF, als Bild oder gar nicht zu finden),
   Online-Bestellung, Online-Terminbuchung und ein Anfrageformular.
-- Mit `nur_zusatz: true` zeigt der Kurz-Check einer Branche nur diese
+- Mit `nur_zusatz: true` prüft der Kurz-Check einer Branche nur diese
   Zusatzpunkte und ob die Seite aufs Handy passt. In der Vorlage gilt das für
   die Gastronomie: Dort geht es um die Speisekarte, nicht um Technik.
 - Verlinkte Plattformen wie AutoScout24 oder TheFork erkennt das System. Was

@@ -122,7 +122,11 @@ Dazu kommt eine CSV-Datei für Excel.
    - den Namen,
    - die Unterschrift unter den Entwürfen,
    - die Adresse, von der du schreibst,
-   - womit der Knopf den Entwurf öffnet: `mailapp`, `gmail` oder `outlook`.
+   - womit der Knopf den Entwurf öffnet: `mailapp`, `gmail` oder `outlook`,
+   - den Ton: `anrede` ist `ihr` (kollegial ans ganze Team) oder `sie`
+     (geschäftlich), dazu erste Zeile, Gruss und ein Satz, wie es klingen soll,
+   - bei `staerken` was für dich spricht. Die KI nimmt höchstens einen Punkt
+     pro Mail.
 
    Darunter steht in `BRANCHEN` pro Branche der typische Einwand, deine Antwort
    und deine Produkte. Das erste Produkt ist das Hauptangebot.
@@ -145,13 +149,16 @@ Dazu kommt eine CSV-Datei für Excel.
 
 **So ist ein Entwurf aufgebaut:**
 
-1. Eine Beobachtung zu genau dieser Firma, zum Beispiel «Sie verkaufen Ihre
-   Occasionen über AutoScout24».
-2. Der typische Einwand der Branche wird vorweggenommen und beantwortet.
-3. Genau ein Angebot, als Nutzen für die Firma.
-4. Der nächste Schritt, zum Beispiel ein Gratis-Post aus drei Fotos.
-5. Der Kurz-Check mit den 3 wichtigsten Mängeln und 2 Stärken.
-6. Ein Satz zum Abmelden, dann der Gruss.
+1. Die erste Zeile der Marke, zum Beispiel «Hallo zusammen» oder «Guten Tag».
+2. Eine Beobachtung zu genau dieser Firma, zum Beispiel «Eure Speisekarte ist
+   als PDF drauf» oder «Auf der Startseite fehlt eine Online-Terminbuchung».
+3. Der typische Einwand der Branche wird vorweggenommen und beantwortet.
+4. Genau ein Angebot, als Nutzen für die Firma.
+5. Der nächste Schritt, zum Beispiel ein kurzes Gespräch.
+6. Der Kurz-Check mit den 3 wichtigsten Mängeln und 2 Stärken.
+7. Ein Satz zum Abmelden, dann der Gruss der Marke.
+
+Die ganze Mail bleibt in der Anrede der Marke, also nur «ihr» oder nur «Sie».
 
 **So entsteht die Bewertung:**
 
@@ -160,13 +167,18 @@ Dazu kommt eine CSV-Datei für Excel.
   Kontaktseite.
 - Filialen von Ketten (Migros, Coop, AMAG …) lässt das System weg. Mit
   `KETTEN_WEGLASSEN = false` bewertet es sie mit.
+- Firmen ohne E-Mail, Telefon und Website lässt das System weg, weil man sie
+  nicht anschreiben kann.
 - Geprüft werden bis zu 30 Firmen, die mit E-Mail-Adresse zuerst. Gemessen wird
   nur die Startseite: Handy, HTTPS, Ladezeit, Beschreibung für Google,
   Vorschaubild, Bildbeschreibungen und das Copyright-Jahr. Je nach Branche
-  kommen dazu: verlinkte Social-Media-Profile, Speisekarte als PDF,
-  Online-Reservation, Online-Terminbuchung und ein Anfrageformular.
-- Verlinkte Plattformen wie AutoScout24, TheFork oder Instagram erkennt das
-  System. Der Entwurf knüpft daran an.
+  kommen dazu: Speisekarte (als PDF, als Bild oder gar nicht zu finden),
+  Online-Bestellung, Online-Terminbuchung und ein Anfrageformular.
+- Mit `nur_zusatz: true` zeigt der Kurz-Check einer Branche nur diese
+  Zusatzpunkte und ob die Seite aufs Handy passt. In der Vorlage gilt das für
+  die Gastronomie: Dort geht es um die Speisekarte, nicht um Technik.
+- Verlinkte Plattformen wie AutoScout24 oder TheFork erkennt das System. Was
+  dort steht, sieht es nicht, und die KI behauptet auch nichts darüber.
 - Gemini bewertet je 15 Firmen in einer Anfrage und schreibt die Entwürfe. Eine
   Suche braucht also höchstens 2 Anfragen. Die Punkte im Kurz-Check misst das
   System selbst, nicht die KI.
@@ -174,7 +186,8 @@ Dazu kommt eine CSV-Datei für Excel.
   zum Beispiel 20. Für mehr Suchen schaltest du in Google AI Studio die
   Abrechnung ein. `KI_MODELL` im Node **⚙️ Mein Angebot** wählt das Modell.
 - Klappt Gemini nicht, bewertet der Kurz-Check allein. Der Entwurf kommt dann
-  aus einer Vorlage mit denselben Argumenten, und die Mail weist darauf hin.
+  aus einer Vorlage mit denselben Argumenten und in der Anrede der Marke, und
+  die Mail weist darauf hin.
 
 **Branchen:** Viele deutsche Wörter kennt das System (Restaurant, Café,
 Coiffeur, Garage, Bäckerei, Zahnarzt, Treuhand …). Unbekannte Wörter sucht es

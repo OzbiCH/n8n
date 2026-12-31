@@ -68,6 +68,34 @@ Den Run abbrechen (**Cancel workflow**). Sonst endet er nach der gewählten Daue
 von selbst. In beiden Fällen werden deine Workflows und Zugangsdaten gespeichert
 und beim nächsten Start wieder geladen.
 
+## Ergebnisse per E-Mail bekommen
+
+Beim ersten Start legt n8n den Workflow **📧 Ergebnis per E-Mail an mich** von
+selbst an. Als Empfänger steht schon deine Login-E-Mail drin.
+
+**Einmal einrichten (Gmail):**
+
+1. App-Passwort erstellen: <https://myaccount.google.com/apppasswords>. Dafür
+   muss die Bestätigung in zwei Schritten eingeschaltet sein. Als Name `n8n`
+   eingeben und das 16-stellige Passwort kopieren.
+2. In n8n den Workflow öffnen → Node **E-Mail an mich senden** → Credential →
+   **Create new credential**:
+   - User: deine Gmail-Adresse
+   - Password: das App-Passwort
+   - Host: `smtp.gmail.com`
+   - Port: `465`
+   - SSL/TLS: an
+3. Speichern und **Execute workflow** antippen. Es kommt eine Test-Mail.
+4. **Publish** antippen. Ohne das lässt sich der Workflow nicht aufrufen. Nach
+   jeder Änderung daran erneut auf Publish tippen.
+
+Andere Anbieter funktionieren genauso. Host und Port findest du in der Hilfe
+deines Anbieters unter «SMTP».
+
+**Benutzen:** In deinem Workflow am Ende den Node **Execute Workflow** anhängen
+→ Workflow: *From list* → **📧 Ergebnis per E-Mail an mich**. Alles, was dort
+ankommt, bekommst du als E-Mail. Ein Feld `betreff` bestimmt den Betreff.
+
 ## Gut zu wissen
 
 - **Neuer Link bei jedem Start.** Webhook- und Formular-URLs ändern sich deshalb

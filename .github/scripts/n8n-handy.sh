@@ -152,6 +152,41 @@ setup_owner() {
 	echo "Konto angelegt."
 }
 
+# Spielt die Vorlagen aus TEMPLATE_DIR einmal in n8n ein. Jede Vorlage braucht
+# eine feste id. Was schon einmal eingespielt wurde, steht in einer Datei im
+# Datenordner, damit eine gelöschte Vorlage nicht wieder auftaucht.
+import_templates() {
+	local dir="${TEMPLATE_DIR:-}" marker=/home/node/.n8n/vorlagen-importiert
+	[ -d "$dir" ] || return 0
+
+	local done_ids existing file id tmp
+	done_ids=$(docker exec "$CONTAINER" sh -c "cat $marker 2>/dev/null || true")
+	existing=$(docker exec "$CONTAINER" n8n list:workflow 2>/dev/null | cut -d'|' -f1 || true)
+	for file in "$dir"/*.json; do
+		[ -f "$file" ] || continue
+		id=$(jq -r '.id // empty' "$file")
+		[ -n "$id" ] || continue
+		if grep -qxF "$id" <<<"$done_ids"; then continue; fi
+
+		if ! grep -qxF "$id" <<<"$existing"; then
+			echo "Spiele Vorlage ein: $(jq -r .name "$file")"
+			tmp=$(mktemp)
+			# Die Platzhalter-Adresse wird durch deine Login-E-Mail ersetzt.
+			jq --arg email "$N8N_OWNER_EMAIL" '(.. | strings) |= gsub("deine\\.adresse@gmail\\.com"; $email)' \
+				"$file" >"$tmp"
+			chmod 644 "$tmp"
+			docker cp "$tmp" "$CONTAINER:/tmp/vorlage.json" >/dev/null
+			rm -f "$tmp"
+			if ! docker exec "$CONTAINER" n8n import:workflow --input=/tmp/vorlage.json >/dev/null 2>&1; then
+				echo "::warning title=n8n::Die Vorlage $(basename "$file") liess sich nicht einspielen."
+				continue
+			fi
+			docker exec -u root "$CONTAINER" rm -f /tmp/vorlage.json
+		fi
+		docker exec "$CONTAINER" sh -c "echo '$id' >> $marker"
+	done
+}
+
 cmd_start() {
 	mkdir -p "$DATA_DIR" "$WORK_DIR"
 	start_tunnel
@@ -188,6 +223,7 @@ cmd_start() {
 	setup_owner
 	# Ab hier gibt es Daten, die gespeichert werden sollen.
 	touch "$WORK_DIR/ready"
+	import_templates
 
 	# Bis der neue Tunnel-Name überall bekannt ist, kann es einen Moment dauern.
 	local reachable=false

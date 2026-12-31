@@ -1,0 +1,144 @@
+{
+  "id": "ErgebnisPerMail1",
+  "name": "📧 Ergebnis per E-Mail an mich",
+  "nodes": [
+    {
+      "id": "e08fa504-8e5e-47b5-a4f6-72357a360601",
+      "name": "📋 Übersicht",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -280,
+        -380
+      ],
+      "parameters": {
+        "content": "## 📧 Ergebnis per E-Mail an mich\n\nSchickt dir alles, was ankommt, als E-Mail.\n\n**Einrichten (einmal):**\n1. **E-Mail an mich senden** öffnen → Credential → *Create new* → SMTP (Gmail: Host `smtp.gmail.com`, Port 465, SSL an, App-Passwort).\n2. Speichern und **Execute workflow** antippen: Es kommt eine Test-Mail.\n3. **Publish** antippen. Ohne das lässt sich der Workflow nicht aufrufen. Nach jeder Änderung erneut.\n\nDie Adresse steht in **⚙️ Meine E-Mail-Adresse** (deine Login-E-Mail).\n\n**Benutzen:** In deinem Workflow am Ende den Node **Execute Workflow** anhängen und diesen Workflow auswählen.",
+        "height": 360,
+        "width": 420,
+        "color": 4
+      }
+    },
+    {
+      "id": "f655cbd0-374f-4f7a-8a09-94a06ddc45c0",
+      "name": "Von anderem Workflow aufgerufen",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        200,
+        -10
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "9906dd63-0620-4eb3-8dc0-9aff64d824c1",
+      "name": "Als E-Mail aufbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        -10
+      ],
+      "parameters": {
+        "jsCode": "// Baut aus allem, was ankommt, eine E-Mail, die sich auf dem Handy gut lesen lässt.\n// Ein Feld «betreff» im ersten Eintrag legt den Betreff fest (optional).\nconst MAX = 50;\nconst all = $input.all().map((item) => item.json);\nconst items = all.slice(0, MAX);\n\nconst escape = (value) =>\n\tString(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst show = (value) => {\n\tif (value === null || value === undefined) return '';\n\tif (typeof value === 'object') return JSON.stringify(value, null, 2);\n\treturn String(value);\n};\n\nconst cell = 'padding:6px 8px;border-bottom:1px solid #e5e5e5;vertical-align:top;text-align:left;';\nconst blocks = items.map((entry, index) => {\n\tconst rows = Object.entries(entry)\n\t\t.filter(([key]) => key !== 'betreff')\n\t\t.map(\n\t\t\t([key, value]) =>\n\t\t\t\t`<tr><th style=\"${cell}width:35%;color:#666;font-weight:normal\">${escape(key)}</th>` +\n\t\t\t\t`<td style=\"${cell}\"><div style=\"white-space:pre-wrap;word-break:break-word\">${escape(show(value))}</div></td></tr>`,\n\t\t)\n\t\t.join('');\n\tconst title = items.length > 1 ? `<h3 style=\"margin:20px 0 6px\">Eintrag ${index + 1}</h3>` : '';\n\treturn `${title}<table style=\"border-collapse:collapse;width:100%\">${rows}</table>`;\n});\n\nconst time = $now.toFormat('dd.MM.yyyy HH:mm');\nconst count = all.length > 1 ? ` (${all.length} Einträge)` : '';\nconst more = all.length > MAX ? `<p style=\"color:#666\">… und ${all.length - MAX} weitere. Alle siehst du in n8n unter «Executions».</p>` : '';\nconst betreff = all[0]?.betreff || `n8n-Ergebnis vom ${time}${count}`;\n\nconst html =\n\t`<div style=\"font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;color:#222\">` +\n\t`<p style=\"color:#666;margin:0 0 8px\">Ergebnis vom ${time}${count}</p>` +\n\tblocks.join('') +\n\tmore +\n\t`</div>`;\n\nreturn [{ json: { betreff, html } }];\n"
+      }
+    },
+    {
+      "id": "9dfb9959-b381-40b5-956e-bbcfb52456a4",
+      "name": "⚙️ Meine E-Mail-Adresse",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        -10
+      ],
+      "notes": "Hier deine E-Mail-Adresse eintragen.",
+      "notesInFlow": true,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d8944cfa-59a7-4f0c-af2a-955f4ce81bb3",
+              "name": "an",
+              "value": "deine.adresse@gmail.com",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "52f3bc43-90c2-4845-a009-2f0200d0a115",
+      "name": "E-Mail an mich senden",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        880,
+        -10
+      ],
+      "parameters": {
+        "fromEmail": "={{ $json.an }}",
+        "toEmail": "={{ $json.an }}",
+        "subject": "={{ $json.betreff }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Von anderem Workflow aufgerufen": {
+      "main": [
+        [
+          {
+            "node": "Als E-Mail aufbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Als E-Mail aufbereiten": {
+      "main": [
+        [
+          {
+            "node": "⚙️ Meine E-Mail-Adresse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⚙️ Meine E-Mail-Adresse": {
+      "main": [
+        [
+          {
+            "node": "E-Mail an mich senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {
+    "Von anderem Workflow aufgerufen": [
+      {
+        "json": {
+          "nachricht": "Hallo! Wenn du das liest, klappt der E-Mail-Versand.",
+          "beispielzahl": 42
+        }
+      }
+    ]
+  },
+  "tags": []
+}

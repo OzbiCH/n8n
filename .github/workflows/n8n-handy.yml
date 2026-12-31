@@ -36,6 +36,8 @@ env:
   ZEITZONE: Europe/Zurich
   DATA_DIR: ${{ github.workspace }}/n8n-daten
   WORK_DIR: ${{ github.workspace }}/.n8n-handy
+  # Diese Workflows erscheinen beim ersten Start automatisch in n8n.
+  TEMPLATE_DIR: ${{ github.workspace }}/n8n-vorlagen
 
 jobs:
   n8n:
@@ -47,7 +49,7 @@ jobs:
       N8N_OWNER_PASSWORD: ${{ secrets.N8N_OWNER_PASSWORD }}
       MINUTES: ${{ inputs.dauer == '1 Stunde' && 60 || inputs.dauer == '4 Stunden' && 240 || startsWith(inputs.dauer, '5') && 330 || 120 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Secrets prüfen
         run: .github/scripts/n8n-handy.sh check

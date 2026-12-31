@@ -1,0 +1,89 @@
+# Startet n8n per Knopfdruck, auch vom Handy aus (GitHub-App → Actions →
+# «📱 n8n starten» → Run workflow). Anleitung: N8N-AUF-DEM-HANDY.md
+name: 📱 n8n starten
+
+run-name: n8n läuft (${{ inputs.dauer }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      dauer:
+        description: Wie lange soll n8n laufen?
+        type: choice
+        default: 2 Stunden
+        options:
+          - 1 Stunde
+          - 2 Stunden
+          - 4 Stunden
+          - 5½ Stunden (Maximum)
+      neu_starten:
+        description: Mit leeren Daten starten (alte Workflows werden nicht geladen)
+        type: boolean
+        default: false
+
+# Immer nur ein n8n gleichzeitig, sonst überschreiben sich die Daten.
+# Ein zweiter Start wartet, bis der erste beendet ist.
+concurrency:
+  group: n8n-handy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read # zum Laden des letzten Backups
+
+env:
+  N8N_IMAGE: docker.n8n.io/n8nio/n8n:latest
+  ZEITZONE: Europe/Zurich
+  DATA_DIR: ${{ github.workspace }}/n8n-daten
+  WORK_DIR: ${{ github.workspace }}/.n8n-handy
+
+jobs:
+  n8n:
+    runs-on: ubuntu-latest
+    # GitHub beendet Jobs nach 6 Stunden hart; die 5½ Stunden lassen Zeit zum Speichern.
+    timeout-minutes: 360
+    env:
+      N8N_OWNER_EMAIL: ${{ secrets.N8N_OWNER_EMAIL }}
+      N8N_OWNER_PASSWORD: ${{ secrets.N8N_OWNER_PASSWORD }}
+      MINUTES: ${{ inputs.dauer == '1 Stunde' && 60 || inputs.dauer == '4 Stunden' && 240 || startsWith(inputs.dauer, '5') && 330 || 120 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Secrets prüfen
+        run: .github/scripts/n8n-handy.sh check
+
+      - name: Gespeicherte Daten laden
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESET: ${{ inputs.neu_starten }}
+        run: .github/scripts/n8n-handy.sh restore
+
+      - name: Cloudflare-Tunnel installieren
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/cloudflared" \
+            https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x "$RUNNER_TEMP/bin/cloudflared"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: n8n starten
+        id: start
+        run: .github/scripts/n8n-handy.sh start
+
+      - name: n8n läuft (zum Beenden diesen Run abbrechen)
+        run: .github/scripts/n8n-handy.sh keepalive
+
+      - name: Daten verschlüsseln
+        id: save
+        if: always()
+        run: .github/scripts/n8n-handy.sh save
+
+      - name: Daten für den nächsten Start speichern
+        if: always() && steps.save.outputs.saved == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: n8n-daten
+          path: ${{ env.WORK_DIR }}/n8n-daten.tar.gz.enc
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error

@@ -45,13 +45,16 @@ jobs:
     # GitHub beendet Jobs nach 6 Stunden hart; die 5½ Stunden lassen Zeit zum Speichern.
     timeout-minutes: 360
     env:
-      N8N_OWNER_EMAIL: ${{ secrets.N8N_OWNER_EMAIL }}
+      # Die E-Mail darf auch als Variable angelegt sein, das Passwort nur als Secret.
+      N8N_OWNER_EMAIL: ${{ secrets.N8N_OWNER_EMAIL || vars.N8N_OWNER_EMAIL }}
       N8N_OWNER_PASSWORD: ${{ secrets.N8N_OWNER_PASSWORD }}
       MINUTES: ${{ inputs.dauer == '1 Stunde' && 60 || inputs.dauer == '4 Stunden' && 240 || startsWith(inputs.dauer, '5') && 330 || 120 }}
     steps:
       - uses: actions/checkout@v5
 
       - name: Secrets prüfen
+        env:
+          PASSWORD_AS_VARIABLE: ${{ vars.N8N_OWNER_PASSWORD != '' }}
         run: .github/scripts/n8n-handy.sh check
 
       - name: Gespeicherte Daten laden

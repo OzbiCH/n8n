@@ -47,9 +47,18 @@ summary() {
 }
 
 cmd_check() {
-	local hint="Lege es an unter: Repository → Settings → Secrets and variables → Actions → New repository secret."
-	[ -n "${N8N_OWNER_EMAIL:-}" ] || fail "Das Secret N8N_OWNER_EMAIL fehlt (deine Login-E-Mail für n8n). $hint"
-	[ -n "${N8N_OWNER_PASSWORD:-}" ] || fail "Das Secret N8N_OWNER_PASSWORD fehlt (dein Login-Passwort für n8n). $hint"
+	local link="https://github.com/${GITHUB_REPOSITORY:-OzbiCH/n8n}/settings/secrets/actions/new"
+	local hint="Lege es hier an (Tab «Secrets», nicht «Variables»): $link"
+	local missing=()
+	[ -n "${N8N_OWNER_EMAIL:-}" ] || missing+=(N8N_OWNER_EMAIL)
+	[ -n "${N8N_OWNER_PASSWORD:-}" ] || missing+=(N8N_OWNER_PASSWORD)
+
+	if [ "${PASSWORD_AS_VARIABLE:-false}" = "true" ]; then
+		fail "N8N_OWNER_PASSWORD ist als Variable angelegt, Variablen sind aber nicht geheim. Lösche die Variable im Tab «Variables» und lege das Passwort als Secret an: $link"
+	fi
+	if [ "${#missing[@]}" -gt 0 ]; then
+		fail "GitHub findet ${missing[*]} nicht. Prüfe, ob der Name genau so geschrieben ist (Grossbuchstaben, mit Unterstrichen, ohne Leerzeichen) und unter «Repository secrets» steht. $hint"
+	fi
 
 	local pw="$N8N_OWNER_PASSWORD"
 	if [ "${#pw}" -lt 8 ] || [ "${#pw}" -gt 64 ] || ! [[ $pw =~ [0-9] ]] || ! [[ $pw =~ [A-Z] ]]; then
